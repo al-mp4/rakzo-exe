@@ -72,13 +72,13 @@ export async function buildVault(ctx){
       return mix(mix(lvl(ax, midK(ax, floor(k))), lvl(ax, midK(ax, ceil(k))), smoothstep(.2, .8, fract(k))), smoothstep(0., 5., uS), smoothstep(-1127., -1123., P.z)); }
     // no two bulbs are equally strong: dim amber pools with dusk between them
     float amp(float ax, float k){ if (abs(ax) < 1.) return .95; float h = lh1(vec2(k * .73 + 5., ax * .29 + 2.)); return .34 + .66 * h * h; }
-    // light on a point, and its glint
+    // light on a point, and its glint. (on a fully rough thing pw is 0, and 0 to the power 0 is not a number: the ash on the desk flashed white. so the cosine stops at 1e-4)
     vec3 lampRow(float ax, float part, vec3 P, vec3 N, vec3 V, float rough, inout vec3 glint){ float k0 = lampK(ax, P.z), a2 = pow(max(rough, .28), 4.), pw = 2. / a2 - 2.; vec3 E = vec3(0.);
       for (int i = -1; i <= 1; i++) { float k = k0 + float(i); if (!hung(ax, k)) continue;
         vec3 L = lampP(ax, k) - P; float w = part * lvl(ax, k) * amp(ax, k) * smoothstep(17.5, 9., abs(L.z)), d2 = dot(L, L); L /= sqrt(d2); w /= d2 + 13.;   // gone before the next lamp takes over: no seam on the floor
         float shade = .05 * smoothstep(-1., 0., L.y) + .5 * smoothstep(-.3, .8, L.y) + .85 * smoothstep(.72, .98, L.y);   // the shade throws it down in a pool, but its lip is no knife: the light dies away over the top shelves
         E += vec3(1., .69, .36) * w * (shade * 92. * max(dot(N, L) * .82 + .18, 0.) + 5.);                       // the lamp, and what the room gives back
-        vec3 Hh = normalize(L + V); glint += vec3(1., .67, .36) * w * shade * 92. * pow(max(dot(N, Hh), 0.), pw) * (pw + 2.) / 8. * (.04 + .96 * pow(1. - clamp(dot(V, Hh), 0., 1.), 5.)); }
+        vec3 Hh = normalize(L + V); glint += vec3(1., .67, .36) * w * shade * 92. * pow(max(dot(N, Hh), 1e-4), pw) * (pw + 2.) / 8. * (.04 + .96 * pow(1. - clamp(dot(V, Hh), 0., 1.), 5.)); }
       return E; }
     // between the shelves one row of lamps; in the open, round the desk and at either end, the two nearest rows run into each other
     vec3 lampLight(vec3 P, vec3 N, vec3 V, float rough, out vec3 glint){ glint = vec3(0.); float dx = P.x - uC, ax = aisle(dx);

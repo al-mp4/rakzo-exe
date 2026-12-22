@@ -97,15 +97,26 @@ const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t 
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const errors = []; { const ce = console.error.bind(console); console.error = (...a) => { errors.push(a.map(String).join(' ').slice(0, 200)); ce(...a); }; addEventListener('error', e => errors.push(String(e.message))); }
 
-/* quality tiers. the default is chosen by device and then corrected by measured GPU time, never by a guess */
+/* quality tiers. the default is chosen by device and then corrected by measured GPU time, never by a guess
+   px: how finely the tier may draw, lightest first, as [pixels per CSS pixel, MSAA samples]. it starts at `at`, climbs while there is time to spare and steps back before the
+   tier itself falls (owner, 2026-12-22: the pixels twitched as the camera moved, because too few were drawn) */
 const TIERS = {
-  high: {pr: 1.5, msaa: 4, vs: .5, vSteps: 64, v2: 28, ao: 12, ssr: 28, moon: 2048, nb: 5, dust: 3200, dSteps: 40, pk: 1},
-  med:  {pr: 1.0, msaa: 2, vs: .4, vSteps: 32, v2: 18, ao: 8,  ssr: 18, moon: 1024, nb: 5, dust: 2200, dSteps: 24, pk: .5},
-  low:  {pr: 1.0, msaa: 0, vs: .33, vSteps: 22, v2: 0, ao: 0, ssr: 0,  moon: 0,    nb: 4, dust: 1200, dSteps: 0, pk: .25},
+  high: {px: [[1, 4], [1.25, 4], [1.5, 4]], at: 0, vs: .5, vSteps: 64, v2: 28, ao: 12, ssr: 28, moon: 2048, nb: 5, dust: 3200, dSteps: 40, pk: 1},
+  med:  {px: [[1, 2]], at: 0, vs: .4, vSteps: 32, v2: 18, ao: 8,  ssr: 18, moon: 1024, nb: 5, dust: 2200, dSteps: 24, pk: .5},
+  low:  {px: [[1, 0], [1, 4], [1.5, 4], [2, 4]], at: 1, vs: .33, vSteps: 22, v2: 0, ao: 0, ssr: 0,  moon: 0,    nb: 4, dust: 1200, dSteps: 0, pk: .25},
 };
 let tierName = TIERS[qs.get('q')] ? qs.get('q') : touch ? 'low' : 'high';
 let Q = TIERS[tierName];
-const tierLocked = !!TIERS[qs.get('q')];
+const tierLocked = !!TIERS[qs.get('q')];   // the tier only: its px still follow the measured time
+let pxStep = Q.at, pxTop = Q.px.length - 1;   // pxTop: the finest step that has not proved too slow
+// the pixel ratio of a step: up to the screen's own, and beyond it (supersampling) only to 4.7 million pixels, 1.5 x 1.5 of a 1920x1080 screen
+const prOf = ([pr]) => Math.max(Math.min(devicePixelRatio, pr), Math.min(pr, Math.sqrt(4.7e6 / (innerWidth * innerHeight))));
+// what to do about the measured ms: null, or the tier and step to go to. without a GPU timer a frame's time says nothing about spare time, so it climbs one step and looks again
+function decide({ms, gpu, tier, step, top, prs, climbed}){
+  if (ms > (gpu ? 13.5 : climbed ? 19 : 24)) return step ? {tier, step: step - 1, top: step - 1} : tier === 'low' ? null : {tier: tier === 'high' ? 'med' : 'low'};
+  let i = step; if (gpu) while (i < top && ms * (prs[i + 1] / prs[step]) ** 2 < 10.5) i++; else if (i < top && ms < 17.6) i++;
+  return i > step ? {tier, step: i, top} : null;
+}
 
 /* =====================================================================================
    ATMOSPHERE: one haze model shared by every surface and the sky.
@@ -171,7 +182,7 @@ scene.fog = new THREE.FogExp2(FOG_BASE.clone(), .0056 * .72);   // F2 (Assignmen
 const cam = new THREE.PerspectiveCamera(68, 1, .15, 4000);
 
 const mkRT = (o = {}) => new THREE.WebGLRenderTarget(1, 1, Object.assign({type: THREE.HalfFloatType, depthBuffer: false}, o));
-const rtScene = mkRT({depthBuffer: true, samples: Q.msaa});
+const rtScene = mkRT({depthBuffer: true, samples: Q.px[pxStep][1]});
 rtScene.depthTexture = new THREE.DepthTexture(1, 1); rtScene.depthTexture.type = THREE.UnsignedIntType;
 const rtVol = mkRT(), rtVol2 = mkRT(), rtComp = mkRT(), rtSSR = mkRT(), rtSSR2 = mkRT();
 const rtAO = mkRT({type: THREE.UnsignedByteType}), rtAO2 = mkRT({type: THREE.UnsignedByteType});
@@ -1185,7 +1196,7 @@ const FINAL = new THREE.ShaderMaterial({vertexShader: QVS, depthTest: false, dep
 let PR = 1;
 function fit(){
   const w = innerWidth, h = innerHeight;
-  PR = Math.min(devicePixelRatio, Q.pr) * (touch && Math.min(w, h) < 500 ? .85 : 1);
+  PR = prOf(Q.px[pxStep]) * (touch && !pxStep && Math.min(w, h) < 500 ? .85 : 1);
   renderer.setPixelRatio(PR); renderer.setSize(w, h, false);
   const W2 = Math.round(w * PR), H2 = Math.round(h * PR);
   rtScene.setSize(W2, H2); rtComp.setSize(W2, H2);
@@ -1198,10 +1209,10 @@ function fit(){
   cam.aspect = w / h; cam.fov = w < h ? 80 : 68; cam.updateProjectionMatrix();
   const px = H2 / 2 / Math.tan(cam.fov * Math.PI / 360); [star, SHAFT_DUST, ATRIUM_DUST, COLUMN, PACK.m, GLYPH.m].forEach(o => o.material.uniforms.uPx.value = px);
 }
-function applyTier(name){
-  tierName = name; Q = TIERS[name];
+function applyTier(name, step = TIERS[name].at, top = TIERS[name].px.length - 1){
+  tierName = name; Q = TIERS[name]; pxStep = step; pxTop = top; const msaa = Q.px[step][1];
   VOL.uniforms.uSteps.value = Q.vSteps; AO.uniforms.uN.value = Math.max(Q.ao, 1); COMP.uniforms.uAO.value = Q.ao ? 1 : 0; SSR.uniforms.uSteps.value = Q.ssr; COMP.uniforms.uSSR.value = Q.ssr ? .85 : 0;
-  if (rtScene.samples !== Q.msaa) { rtScene.samples = Q.msaa; rtScene.dispose(); }
+  if (rtScene.samples !== msaa) { rtScene.samples = msaa; rtScene.dispose(); }
   const wantMoon = Q.moon > 0;
   if (moon.castShadow !== wantMoon || (wantMoon && moon.shadow.mapSize.x !== Q.moon)) { moon.castShadow = wantMoon; if (moon.shadow.map) { moon.shadow.map.dispose(); moon.shadow.map = null; } moon.shadow.mapSize.set(Q.moon || 512, Q.moon || 512); shadowDirty = 2; }
   SHAFT_DUST.geometry.setDrawRange(0, Q.dust); VOL.uniforms.uSteps2.value = Q.v2;
@@ -1962,8 +1973,9 @@ function frame(now){
   if (playing && rawDt < 1) { PERF.dt.push(rawDt * 1000); if (PERF.dt.length > 600) PERF.dt.shift(); }
   if (TQ) gpuPoll();
   SHARED.uTime.value = t; CHAN.uniforms.uT.value = t; STREAM.m.material.uniforms.uT.value = t;
-  // sustained quality check: every 5 s after a warm-up, step down a tier if the GPU (or, without a timer, the frame) is over budget
-  if (playing && !tierLocked && t > tierCheck) { tierCheck = t + 5; const s = stats(), over = TQ ? s.gpuMs > 13.5 : s.frameMs > 24; if (over && tierName !== 'low' && PERF.dt.length > 200) { applyTier(tierName === 'high' ? 'med' : 'low'); PERF.gpu.length = 0; PERF.dt.length = 0; } }
+  // sustained quality check, every 5 s: down if the GPU (or, without a timer, the frame) is over budget, finer if it has time to spare. at the gate only finer: loading slows it there
+  if (t > tierCheck) { tierCheck = t + 5; const s = stats(), d = (TQ ? PERF.gpu : PERF.dt).length > 200 && decide({ms: TQ ? s.gpuMs : s.frameMs, gpu: !!TQ, tier: tierName, step: pxStep, top: pxTop, prs: Q.px.map(prOf), climbed: pxStep > Q.at});
+    if (d && (d.tier === tierName ? playing || d.step > pxStep : playing && !tierLocked)) { applyTier(d.tier, d.step, d.top); PERF.gpu.length = 0; PERF.dt.length = 0; } }
   rideFrame(dt);
   // movement
   let f = 0, s = 0;
@@ -2052,6 +2064,9 @@ if (qs.has('selftest')) {
   (async () => {
     await wait(1200); for (let i = 0; i < 600 && (frames < 30 || !SHORE); i++) await wait(100); await wait(6000); startGame(); await wait(1500);   // once it draws and every area has loaded: the walks below are timed, and loading stalls cut them short
     log(!!renderer.capabilities.isWebGL2, 'WebGL2 ' + (renderer.capabilities.isWebGL2 ? 'available' : 'missing'));
+    { const D = o => JSON.stringify(decide(Object.assign({gpu: true, tier: 'high', step: 0, top: 2, prs: [1, 1.25, 1.5], climbed: false}, o)));
+      log(D({ms: 4}) === '{"tier":"high","step":2,"top":2}' && D({ms: 6}) === '{"tier":"high","step":1,"top":2}' && D({ms: 9}) === 'null' && D({ms: 15, step: 2}) === '{"tier":"high","step":1,"top":1}' && D({ms: 4, step: 1, top: 1}) === 'null'
+        && D({ms: 15}) === '{"tier":"med"}' && D({ms: 40, tier: 'low'}) === 'null' && D({ms: 16.7, gpu: false}) === '{"tier":"high","step":1,"top":2}' && D({ms: 20, gpu: false, step: 1, climbed: true}) === '{"tier":"high","step":0,"top":0}', 'the picture gets finer while there is time to spare, and steps back when there is not'); }
     P.set(0, 0, -14); yaw = 0; pitch = 0; await hold('w', 2600);
     log(P.z < -18.5, `walk along the causeway (z ${P.z.toFixed(1)})`);
     P.set(0, 0, -22); yaw = Math.PI / 2; pitch = -.15; await hold('w', 3200);
