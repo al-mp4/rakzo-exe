@@ -53,7 +53,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
   <div class="k">rakzo.exe / sector 00</div>
   <h1>threshold</h1>
   <p>sound on. headphones if you have them.</p>
-  <p style="margin-top:18px"><b>click</b> to connect</p>
+  <p id="go" style="margin-top:18px"><b>click</b> to connect</p>
 </div></div>
 <div id="number" aria-live="polite"></div><div id="label"><span>sector 00</span><b>threshold</b></div>
 <div id="dot" hidden></div>
@@ -1833,6 +1833,18 @@ function rideHum(on){
 }
 const inSlab = (x, z) => Math.abs(x - SLAB.position.x) <= 4.2 && Math.abs(z - SLAB.position.z) <= 4.2 &&
   !(Math.abs(x - SLAB.position.x - PLINTH.x) < .63 && Math.abs(z - SLAB.position.z - PLINTH.z) < .52);
+// PROGRAMS ARE COMPILED A FEW AT A TIME (owner, 2026-12-22: the game lagged on entering). all at once they took every core, and a first visit stood still for ten seconds. a
+// browser that compiles beside the game (Chrome, Edge) does it while you walk, on a quarter of the cores. one that cannot (Firefox: it stops for each, and keeps none
+// for the next visit) does it before you go in, and the gate counts
+const PAR = renderer.extensions.has('KHR_parallel_shader_compile'), PROGS = renderer.info.programs, PEND = PAR ? Math.max(1, navigator.hardwareConcurrency >> 2) - 1 : 0, GATE = $('#go'), GO = GATE.innerHTML;
+let held = !PAR;
+const count = () => { if (held) GATE.innerHTML = `<b>${Math.min(99, PROGS.length / 1.7 | 0)}%</b> this browser builds every room before you go in.<br>chrome or edge start at once.`; };   // 170 programs in all
+async function compile(world, roots = [world], on = () => {}, off = () => {}){ const L = []; roots.forEach(g => g.traverse(o => o.material && L.push(o)));
+  for (const o of L) { const n = PROGS.length; on(); renderer.setRenderTarget(rtScene); renderer.compile({traverse: f => f(o), traverseVisible(){}}, cam, world); renderer.setRenderTarget(null); off();
+    if (PROGS.length === n) continue;
+    if (!PAR) { PROGS.slice(n).forEach(p => glc.getProgramParameter(p.program, glc.LINK_STATUS)); count(); }   // wait for it here, so the count is true
+    do await new Promise(k => setTimeout(k, 16)); while (PROGS.filter(p => !p.isReady()).length > PEND); } }
+
 // the Music Room builds in the background; the slab wakes only once it has (slabReady). its programs are compiled as soon as it exists,
 // with the slab and the tunnel inside it, so the swap does not compile anything
 const MUSIC = {};
@@ -1846,16 +1858,16 @@ import('./music/room.js').then(m => m.buildRoom({THREE, archMat, instGeo, env: s
         const st = document.createElement('style'); st.textContent = v.VAULT_CSS; document.head.appendChild(st); r.vault = V; }))
       .catch(e => console.error('vault:', e)).then(() => r); })
   .then(r => import('./shore/shore.js').then(async m => { SHORE = await m.buildShore({THREE, renderer, audio: () => A.ready ? {AC, out: A.out} : null}); }).then(loadTask).catch(e => console.error('shore:', e)).then(() => r))
-  .then(r => { const vg = r.vault && r.vault.group; if (vg) vg.visible = true;   // compile its programs now, not when the door opens
-    renderer.setRenderTarget(rtScene); r.scene.add(SLAB, TUNNEL); renderer.compile(r.scene, cam); scene.add(SLAB, TUNNEL); if (SHORE) renderer.compile(SHORE.scene, cam); renderer.setRenderTarget(null);
-    if (vg) vg.visible = false;
+  .then(async r => { const vg = r.vault && r.vault.group;   // the Vault's too, not when its door opens
+    await compile(r.scene, [r.scene, SLAB, TUNNEL], () => { if (vg) vg.visible = true; r.scene.add(SLAB, TUNNEL); }, () => { if (vg) vg.visible = false; scene.add(SLAB, TUNNEL); });
+    if (SHORE) await compile(SHORE.scene);
     ROOM = r; return Promise.all(['puzzle', 'music', 'lore'].map(n => import(`./music/${n}.js`))); })
   .then(([P2, M2, L2]) => { const st = document.createElement('style'); st.textContent = P2.RIFF_CSS + L2.LORE_CSS; document.head.appendChild(st);
     const audio = () => A.ready ? {AC, out: A.out} : null;
     MUSIC.music = M2.createMusic(audio); MUSIC.lore = L2.createLore({touch});
     MUSIC.puzzle = P2.createPuzzle({audio, sheet: ROOM.puzzleTex, hush: () => MUSIC.music.hush(), onSolved: () => { EV.riff = clock; MUSIC.music.stop(2); },
       openPanel: (html, onOpen) => { openPanel(html, onOpen); panelClose = () => MUSIC.puzzle.close(); }, closePanel: () => closePanel()}); MUSIC.config = P2.RIFF_CONFIG; })
-  .catch(e => console.error('music room:', e));
+  .catch(e => console.error('music room:', e)).then(() => { held = false; GATE.innerHTML = GO; });
 // sound across the passage: Threshold's own sound fades while you are away; the room's music comes in with its lights and leaves before you do
 function musicFrame(dt){
   if (!MUSIC.music) return;
@@ -1918,7 +1930,7 @@ async function jumpTo(at){
   if (at === 'shore') { while (!SHORE) await new Promise(r => setTimeout(r, 150)); enterShore(); WHITE.at = clock - 7; }
 }
 function startGame(){
-  if (playing) return;
+  if (playing || held) return;
   try { audioStart(); } catch (_) {}
   playing = true; $('#gate').style.opacity = 0; setTimeout(() => $('#gate').remove(), 1300);
   requestAnimationFrame(() => $('#black').style.opacity = 0);
@@ -1936,6 +1948,7 @@ $('#gate').addEventListener('click', startGame);
 let last = performance.now(), clock = 0, frames = 0, tierCheck = 8;
 // compile every program now, not on first use: the alignment's hidden particles and its lens otherwise compile mid-event (A09: 60-90 ms
 // frames at e 10/16/18 and 21 ms at e 52 on a cold shader cache). each into the target it draws to, so the program keys match
+count(); if (!PAR) await compile(scene);
 renderer.setRenderTarget(rtScene); renderer.compile(scene, cam); quad.material = LENS; renderer.setRenderTarget(rtLens); renderer.compile(quadScene, quadCam); renderer.setRenderTarget(null);
 // the ring and the block that breaks lie out of sight at the start: they join once their shaders are ready, so the first frame does not wait for them
 { const L = []; [RING, CRASH.solid, CRASH.dust].forEach(o => o.traverse(m => { if (m.material) { L.push([m, m.layers.mask]); m.layers.mask = 0; } }));

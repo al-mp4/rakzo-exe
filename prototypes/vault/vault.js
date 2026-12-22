@@ -644,7 +644,7 @@ async function age(img, seed, c, lift){ const W = c.width, g = c.getContext('2d'
   const fbm = (x, y) => vn(x, y) * .5 + vn(x * 2.1 + 7, y * 2.1) * .3 + vn(x * 4.3, y * 4.3 + 9) * .2;
   const flip = r() < .5, yL = .36 + r() * .06 - lift, yR = -.1 + r() * .05, tear = u => { if (flip) u = 1 - u; return yL + (yR - yL) * u + (fbm(u * 9, seed) - .5) * .07 + (vn(u * 70, seed) - .5) * .012; };   // from one side up over a corner, above the faces (lift: the tree's is high up)
   const at = (x, y) => lum[Math.max(0, Math.min(W - 1, y | 0)) * W + Math.max(0, Math.min(W - 1, x | 0))], mix = (a, b, k) => a + (b - a) * k;
-  for (let y = 0; y < W; y++) { if (y % 24 === 0) await idle(); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, u = x / W, v = y / W, td = v - tear(u), up = td < 0;
+  for (let y = 0; y < W; y++) { if (y % 4 === 0) await idle(); for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, u = x / W, v = y / W, td = v - tear(u), up = td < 0;
     let L = Math.max(0, Math.min(1, (at(up ? x + (flip ? 5 : -5) : x, up ? y + 6 : y) - lo) / (hi - lo)));
     L = .05 + .78 * Math.pow(L, 1.3) * (1 - .55 * sstep2(.32, .78, Math.hypot(u - .5, (v - .47) * .95)));                       // an old lens: dark toward the corners
     L += (fbm(u * 5, v * 5 + seed) - .5) * .1; if (up) L = L * .8 + .01;

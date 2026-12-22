@@ -1,7 +1,7 @@
 // WHAT THE SEA LEAVES (owner, 2026-12-21: "something is missing, like it feels empty"): marram grass on the upper beach, with the sun coming through it; a drowned tree and
 // smaller driftwood; the line of kelp the last tide drew; gulls, far off, round the rocks; and out in the shallows one broken block of the ring you crossed under at the
 // very start, its light not quite gone. the block is made by block() alone: take that one call out and it is gone. everything here is lit the way the stones are (shore.js)
-export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, RIM, landM, stone}){
+export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, RIM, landM, stone, rest}){
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, one = m => { m.frustumCulled = false; scene.add(m); return m; };
   let s1 = 90210; const q1 = () => (s1 = (s1 * 16807) % 2147483647) / 2147483647;   // what was added on 2026-12-22 draws its own numbers, so everything laid out before it stays where it was
   const LIT = RIM + `vec3 lit(vec3 N, vec3 N0){ return mix(vec3(.24, .19, .23) * (.42 + .58 * N.y) + vec3(1.15, .80, .58) * .5 * pow(max(dot(N, BRK) * .7 + .3, 0.), 1.5), (vec3(.46, .115, .042) * (.42 + .58 * N.y) + vec3(1., .24, .055) * pow(max(.35 - N.z * .65, 0.), 2.)) * (1. - .6 * uTot), uRise)
@@ -31,6 +31,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
     for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, d = e1.clone().multiplyScalar(Math.cos(a)).addScaledVector(e2, Math.sin(a)); limb([O.clone().addScaledVector(d, .30).addScaledVector(ax, -.16), O.clone().addScaledVector(d, .14).addScaledVector(ax, .06), O.clone().addScaledVector(d, -.10).addScaledVector(ax, .09)], t => .17 - .05 * t, 12, 160 + i); }   // the heart of the plate, knotted shut
     const B = crook(at(-4.9, 2.28, .52), V3(.35, 1, -.45), 1.55, 7, .75, .125, .38, 16, 11); crook(B[4], V3(-.5, .7, -.5), .62, 5, .9, .055, .4, 9, 13); crook(B[5], V3(.9, .4, .1), .5, 5, 1, .04, .4, 8, 14);
     crook(at(-5.5, 3.0, .60), V3(-.5, .9, -.2), .34, 3, .5, .12, .72, 14, 23); crook(at(-4.35, 1.75, .42), V3(.9, .55, .35), .52, 4, .7, .10, .6, 12, 19); crook(at(-3.8, 1.2, .30), V3(-.5, .8, -.6), .30, 3, .5, .075, .65, 11, 21); crook(at(-3.55, .95, .22), V3(.6, .25, -.9), .95, 6, .7, .075, .35, 10, 22, .04); }
+  await rest();
   {
     ROCKS.push([-6.8, 4.3, 1.25]); for (const [x, z] of [[-5.8, 3.35], [-5.2, 2.6], [-4.7, 2.05], [-4.1, 1.5], [-3.5, .95]]) ROCKS.push([x, z, .68]); ROCKS.push([-3.1, 1.95, .5], [-2.55, 2.2, .5]); }
   for (let i = 0; i < 26; i++) { const x = (r() - .5) * 92, z = 4.6 + (vn(x * .11, 3) - .5) * 3 + r() * r() * 9, a = r() * 6.28, l = .35 + 1.5 * r() ** 2, c = Math.cos(a) * l, q = Math.sin(a) * l, k = .018 + .035 * r(), y = o => sandY(x + c * o, z + q * o) + k * .7; if (Math.hypot(x, z - 7) < 2.4 || ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + l)) continue;
@@ -52,6 +53,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
         gl_FragColor = vec4(mist((al * li + sky(normalize(rf), .012 + sqrt(s2) * 1.1) * fresnel(c, s2)) * ao, V, d, vW.y), 1.); }`,
       {side: THREE.DoubleSide, vertexShader: 'attribute vec4 aT; varying vec3 vW, vN; varying vec4 vT; varying vec2 vU; void main(){ vW = position; vN = normal; vT = aT; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'}))); }
 
+  await rest();
   // the strand line: straps of kelp in heaps, black and wet
   { const P = [], U = [], I = []; for (let h = 0; h < 84; h++) { const cx = (r() - .5) * 104, cz = 4.3 + (vn(cx * .1, 9) - .5) * 3.4, big = r() ** 2, n = 3 + (big * 26 | 0); if (ROCKS.some(q => Math.hypot(cx - q[0], cz - q[1]) < q[2] + .5)) continue;
       for (let s = 0; s < n; s++) { let x = cx + (r() - .5) * (.3 + big), z = cz + (r() - .5) * (.15 + .4 * big), a = (r() - .5) * 2.2 + (r() < .5 ? 0 : 3.14), w = .016 + .046 * r() ** 2, m = 4 + (r() * 8 | 0); const up = r() * .03, b0 = P.length / 3;
@@ -61,6 +63,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
         float c = max(dot(-V, N), .04); vec3 rf = reflect(V, N); rf.y = abs(rf.y) + .01; vec3 al = mix(vec3(.012, .011, .008), vec3(.034, .025, .012), texture2D(tNoi, vW.xz * .7).r);
         gl_FragColor = vec4(mist(al * lit(N, N) + sky(normalize(rf), .16) * fresnel(c, .04) * .38, V, d, 0.), 1.); }`, {side: THREE.DoubleSide, vertexShader: 'varying vec3 vW, vN; varying vec2 vU; void main(){ vW = position; vN = normal; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'}))); }
 
+  await rest();
   // marram: tufts on the upper beach and out to both sides, leaving the way down to the water open. each blade bows in the wind; against the sun they light up
   { const P = [], B = [], I = []; for (let b = 0; b < 24; b++) { const a = r() * 6.283, h = .38 + .62 * r(), le = .15 + .75 * r() ** 1.5, sd = r(), k = P.length / 3; for (let i = 0; i < 7; i++) { P.push(i === 6 ? 0 : i % 2 ? 1 : -1, (i >> 1) / 3, 0); B.push(a, h, le, sd); } I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5, k + 4, k + 5, k + 6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(I);
@@ -87,6 +90,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
       void main(){ float a = aB.x + uT * aB.y * 2.2, s = sign(aB.y), b = max(0., sin(uT * .31 + aB.w * 30.)), x = abs(position.x), fl = sin(uT * 7.5 + aB.w * 60.) * b; vec3 p = position; p.y += x * (.12 + .55 * fl) - max(x - .44, 0.) * (.30 + .35 * fl); p.z *= 1.15; p *= aB.z;
         vec3 f = vec3(-sin(a), 0., cos(a)) * s, o = vec3(cos(a), 0., sin(a)), u = normalize(vec3(0., 1., 0.) - o * .45), rt = cross(u, f); vW = aA.xyz + o * aA.w + vec3(0., sin(a * 2. + aB.w * 9.) * 3., 0.) + rt * p.x + u * p.y + f * p.z; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`}))); }
 
+  await rest();
   // the block. in Threshold twelve of these hang in a ring and one breaks against a pillar; this is where the sea has brought it. cast in lifts, chipped, one end torn off, a line of light let into two faces
   function block(){ const NU = 84, NV = 56, R = 5.6, HW = 1.05, HD = .92, P = [], U = [], I = [], M = new THREE.Matrix4().compose(V3(-11.4, -1.55, -13.6), new THREE.Quaternion().setFromEuler(new THREE.Euler(.10, .42, -.13)), V3(1, 1, 1)), v = V3();
     for (let i = 0; i <= NU + 1; i++) { const t = Math.min(i, NU) / NU, a = -.12 + 1.22 * t, cap = i > NU; for (let j = 0; j <= NV; j++) { const q = j / NV * 4, f = Math.floor(q) % 4, w = (q % 1) * 2 - 1, e = .955;   // round a box with softened edges
@@ -114,6 +118,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
   // taller is out in the shallows or up the beach, past where you can go. LOW: [x, z, size + .3], what the sand is darkened under
   const LOW = [], clear = (x, z, m) => Math.hypot(x - 1.5, z - 3.3) > 1.1 + m && !ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] - .2 + m), at = (x, y, z, sx, sy, sz, tilt) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((q1() - .5) * tilt, q1() * 6.283, (q1() - .5) * tilt)), V3(sx, sy, sz));
   const many = (L, geos) => geos.map((g, i) => { const M = L.filter((_, k) => k % geos.length === i), im = new THREE.InstancedMesh(g, landM, M.length); M.forEach((m, k) => im.setMatrixAt(k, m)); return im; });
+  await rest();
   // basalt pebbles, in the drifts the tide sorts them into, the big ones in the middle; and jagged pieces broken off the boulders
   { const P = [], J = [], JW = []; for (let c = 0; c < 34; c++) { const near = [[-1.7, 4.3], [3.5, 4.5], [4.6, 2.4], [-2.4, 2.0], [7.4, 3.6], [-9.4, 5.4]][c], cx = near ? near[0] : (q1() - .5) * 84, cz = near ? near[1] : 1 + 5 * q1(), n = near ? 46 : 22 + (q1() * 34 | 0), sp = .7 + 1.1 * q1();
       for (let i = 0; i < n; i++) { const a = q1() * 6.283, d = q1() ** .75, x = cx + Math.cos(a) * d * sp * 1.7, z = cz + Math.sin(a) * d * sp * .55, k = (.018 + .062 * q1() ** 2.4) * (1.25 - .6 * d); if (clear(x, z, .05)) P.push(at(x, sandY(x, z) + k * .12, z, k * (1 + .6 * q1()), k * (.45 + .3 * q1()), k, .5)); } }
@@ -121,6 +126,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
       for (let i = 0; i < n; i++) { const x = cx + (q1() + q1() - 1) * sp, z = cz + (q1() + q1() - 1) * sp * .6, k = .08 + .17 * q1() ** 1.6; if (!clear(x, z, k)) continue; (z < 3 ? JW : J).push(at(x, sandY(x, z) + k * .22, z, k * (1 + .5 * q1()), k * (.7 + .4 * q1()), k, 1.1)); LOW.push([x, z, k + .3]); }
     many(P, [1, 3, 5].map(i => stone(i, 2))).forEach(one); const jag = [21, 22, 23, 24].map(i => stone(i, 7, false, 46)); many(J, jag).forEach(one); many(JW, jag).forEach(add); }   // the water's mirror lies at the sea's height, so only what stands by the sea goes in it (add)
 
+  await rest();
   // what is left of somebody's landing: board-marked concrete like the rooms before it, sunk in the sand, its bars rusted; and a line of mooring posts going out into the water
   { let P = [], U = [], I = []; const v = V3(), o = V3();
     const relic = mat(BEACH + TRI + LIT + `varying vec4 vU4;
@@ -155,9 +161,11 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
     // on the open sand: thick, but sunk until no more than a shin of it shows
     slab(5.6, 7.4, .50, [1.9, .66, .95], .05, .55, .06, 3); slab(-8.6, 9.6, .50, [2.4, .70, 1.2], -.06, -.42, -.05, 11); slab(10.4, 12.8, .52, [2.8, .74, 1.5], .05, 2.5, .05, 19); slab(-4.8, 17.2, .48, [1.7, .66, 1.1], .07, 1.2, -.06, 27, 3); slab(-17, 10.5, .52, [2.6, .72, 1.3], .06, .3, .05, 33); slab(3.4, 20, .46, [1.3, .60, .8], -.09, 3.6, .07, 41, 3);
     // up the beach, past where you can go: a wall that fell in pieces, its line still to be seen
+    await rest();
     slab(-12.2, 29.8, .7, [4.8, 2.7, .55], -.16, .22, .07, 80, 6); slab(-8.3, 28.9, .28, [2.9, .55, 1.9], .10, -.55, -.12, 88, 5); slab(8.4, 31.6, .8, [5.4, 3.1, .6], -.09, 2.86, -.06, 95, 7); slab(12.9, 29.6, .3, [2.4, .5, 1.6], .22, .5, .10, 103, 5); slab(33, 34, .9, [5, 2.6, .55], .14, -.35, .09, 110, 6); slab(-31, 33, .9, [5.2, 2.8, .6], -.12, .5, -.07, 118, 6);
     finish(one);
     // in the shallows: a pier's broken deck, one end under, and a stump of the pier beside it
+    await rest();
     slab(9.6, -8.2, .42, [3.8, .50, 1.8], .12, .30, .17, 52, 6); slab(15.2, -10.4, .5, [1.7, 1.5, 1.3], -.05, 1.1, .12, 61, 5); slab(-16.5, -5.4, .42, [2.6, .5, 1.3], -.08, 2.7, .20, 70, 5);
     // the posts: iron pipe, squat and thick, rusted open at the top, a welded collar to hold a rope. a row along what was the quay, leaning as the sand let them; a cable still slung between two, and one
     // that trails from the last. (they are kept low, wide and evenly spaced: thin ones with caps, two together, looked like somebody standing there)
@@ -168,6 +176,7 @@ export function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, s
     const sling = (a, b, sag) => { const L = []; for (let i = 0; i <= 10; i++) { const t = i / 10, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); L.push(p); } put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L), 40, .017, 6), new THREE.Matrix4(), q => [q.x, q.z, 0, 1]); };
     sling(tops[0], tops[1], .20); sling(tops[2], V3(12.1, -.35, -5.2), .06); finish(add); }
 
+  await rest();
   // ash, drifting in off the sea, and spray torn from the breakers. you see it where the light comes through it: against the sun, or the ring. each speck is a function of the clock and
   // its own numbers, in a box that goes with you; none is finer than a pixel, and none comes near your eyes. at totality
   // it keeps clear of the black disk and of the upper sky, where it could be taken for one of the stars that make the number

@@ -301,7 +301,7 @@ export async function buildShore({THREE, renderer, audio}){
         vec4 w = M * vec4(position, 1.); vW = w.xyz; vN = mat3(M) * (normal / vec3(dot(M[0].xyz, M[0].xyz), dot(M[1].xyz, M[1].xyz), dot(M[2].xyz, M[2].xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`});
     const add = m => { m.frustumCulled = false; m.layers.enable(1); scene.add(m); };   // layer 1: what the water mirrors
     for (const g of HILLS) add(new THREE.Mesh(g, hillM));
-    await rest(); const LOW = dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, RIM, landM, stone}); Object.assign(scene.userData, {landM, stone}); await rest();
+    await rest(); const LOW = await dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, RIM, landM, stone, rest}); Object.assign(scene.userData, {landM, stone}); await rest();
     const inst = (L, geos) => geos.forEach((g, i) => { const M = L.filter((_, k) => k % geos.length === i), im = new THREE.InstancedMesh(g, landM, M.length); M.forEach((m, k) => im.setMatrixAt(k, m)); add(im); });
     const big = []; for (let i = 1; i < 6; i++) { big.push(stone(i, 16)); await rest(); } inst(BIG, big); inst(SMALL, [1, 3, 4].map(i => stone(i, 3)));
     // the stones' contact with the sand (red) and the shadow the low sun draws from each up the beach (green), seen from above
