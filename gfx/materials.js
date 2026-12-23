@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {archMat} from './arch.js';
 import {glsl, inject} from './glsl/index.js';
-import {noiseTexture} from './noisetex.js';
+import {noiseTexture, concreteTexture, CONCRETE_GLSL} from './noisetex.js';
+export {concreteTexture, CONCRETE_GLSL};
 
 // FOUR ARCHITECTURAL MATERIALS (lab assignment 04). each is the game's archMat (same vertex code: motion, pulses lifting cells,
 // the corruption wave, haze) with archMat's per-kind surface section replaced by a new one. what every game material does on top
@@ -44,6 +45,7 @@ vec2 ed=fs*.5-abs(fuv);
 if(abs(vLocal.y)<.4999){fuv=vec2(atan(vLocal.z,vLocal.x)*.5*vScale.x,vLocal.y*vScale.y);fs=vec2(3.1416*vScale.x,vScale.y);vert=1.;top=0.;ed=vec2(1e3,fs.y*.5-abs(fuv.y));}
 else{fuv=vLocal.xz*vScale.xz;fs=vScale.xz;vert=0.;top=step(0.,vLocal.y);ed=vec2(.5*vScale.x-length(fuv));}
 #endif
+fuv=clamp(fuv,-.5*fs,.5*fs);ed=max(ed,0.);   // a face seen edge on has its place on the block carried far outside it, and exp() of that was infinite: black pixels in a white glow (owner, 2026-12-23)
 float e=min(ed.x,ed.y);vec2 fw=fuv;fuv+=vec2(vSeed*37.,vSeed*11.);
 vec3 Vv=normalize(vViewPosition);float ndv=clamp(abs(dot(normal,Vv)),0.,1.);
 vec3 op=vLocal*vScale+vec3(vSeed*37.,vSeed*11.,vSeed*23.);float pxs=length(fwidth(vLocal*vScale));
@@ -74,7 +76,7 @@ if(sCC>=0.){material.clearcoat=sCC;material.clearcoatRoughness=clamp(sCCR,.0525,
 // the game builds these on its own archMat (its own shared clock, pulses and corruption wave); the lab uses gfx/arch.js's copy
 let AM = archMat; export const useArch = f => { AM = f; };
 function surface(kind, params, physical, key, U, block, {decl = '', vertex = null, defines = {}} = {}){
-  const m = AM(kind, params, physical), base = m.onBeforeCompile; Object.assign(m.defines, defines); const tex = {uRkN: {value: noiseTexture()}};
+  const m = AM(kind, params, physical), base = m.onBeforeCompile; Object.assign(m.defines, defines); const tex = {uRkN: {value: noiseTexture()}, uCN: {value: concreteTexture()}};
   m.customProgramCacheKey = () => 'surf_' + key;
   m.onBeforeCompile = sh => { base(sh); Object.assign(sh.uniforms, U, tex);
     let f = sh.fragmentShader; const i = f.indexOf(SPAN0), j = f.indexOf(SPAN1);
@@ -83,6 +85,7 @@ function surface(kind, params, physical, key, U, block, {decl = '', vertex = nul
     f = f.slice(0, i) + SPAN0 + '\nvec3 sF0=vec3(-1.),sT=vec3(0.);float sF90=1.,sAn=0.,sCC=-1.,sCCR=0.;\n{' + FACE + block + TAIL + '}\n' + f.slice(j);
     f = inject(f, 'void main() {', uni + decl + LIB + '\n', 'before');
     sh.fragmentShader = inject(f, '#include <lights_physical_fragment>', LIGHT, 'after');
+    if (decl.includes('cGl')) sh.fragmentShader = inject(sh.fragmentShader, '#include <opaque_fragment>', '\ngl_FragColor.a=cGl;', 'after');   // how much it may mirror: the game's screen reflections read it
     if (vertex) sh.vertexShader = vertex(sh.vertexShader);
   };
   return m;
@@ -92,7 +95,7 @@ const u = v => ({value: v});
 // ---- A. CONCRETE ----
 export function concreteMaterial(){
   const U = {uCMacro: u(1), uCPores: u(1), uCGrain: u(1), uCWear: u(1), uCStreak: u(1), uCBump: u(1)};
-  const m = surface('CONCRETE', {color: '#6a6c6e', roughness: .8, metalness: .03, envMapIntensity: 1.5}, false, 'concrete', U, `
+  const m = surface('CONCRETE', {color: '#6a6c6e', roughness: .87, metalness: .03, envMapIntensity: 2.2}, false, 'concrete', U, `
 // layout, as the game's drawers: staggered cells, seams, handle grooves, rare lit labels, ledges
 float px=mix(1.6,3.4,h1(vSeed*7.1)),py=mix(1.,2.6,h1(vSeed*3.7));
 float row=floor(fuv.y/py);vec2 cu=vec2((fuv.x+h2(vec2(row,vSeed))*px)/px,fuv.y/py);
@@ -108,11 +111,12 @@ float label=drawer*step(.97,h1(vSeed*13.7))*step(abs(lc.x),.18)*step(abs(lc.y),.
 float mac=rkTF(fuv*vec2(.16,.22),3,1.);
 // 2 the face: trowel and formwork mottling, decimetres
 float lm=rkLod(pxs,3.);float mes=lm>0.?rkTF(fuv*1.4,2,2.)*lm:0.;
-// 3 the skin: sand grain, centimetres; it fades out before it can shimmer
-float lg=rkLod(pxs,40.);float gr=lg>0.?(rkTN(fuv*40.,3.)+.5*rkTN(fuv*97.,4.))*lg*uCGrain:0.;
-// 4 bugholes: small pits where air was caught against the formwork, in clusters, of varied size
-float lp=rkLod(pxs,26.);vec3 cel=lp>0.?rkCells2(fuv*6.5,31u):vec3(9.);float fz=h2(floor(vec2((vCtr.y+12.)/24.,(vCtr.x+vCtr.z)/18.))+3.1),castF=step(fz,.91);   // zone finish (below); steel fronts are not cast
-float pore=castF*(1.-smoothstep(.04,.06+.06*cel.z,cel.x))*step(.72,cel.z)*smoothstep(.05,.45,rkTF(fuv*.8,2,5.))*lp*uCPores;
+// 3, 4 the skin (owner, 2026-12-22, his picture of a dark causeway): cloudy cement, sand, stones and air holes from the baked texture, at two scales.
+//   laid in the world on what stands still, so it runs on from block to block and no block repeats its neighbour; moving parts carry theirs along
+float fz=h2(floor(vec2((vCtr.y+12.)/24.,(vCtr.x+vCtr.z)/18.))+3.1),castF=step(fz,.91);   // zone finish (below); steel fronts are not cast
+vec2 wuv=vMvT>.5?fuv:vert<.5?vWorld.xz:vec2(al.x>=al.z?vWorld.z:vWorld.x,vWorld.y);
+vec4 wn=rkT(wuv*vec2(.10,.13)+vec2(2.7,6.1)),wm=rkT(wuv*.47+vec2(4.9,1.3));   // one lookup holds four noises
+vec4 cd=cDetail(wuv,clamp(.5+.8*wn.x,0.,1.))*castF;float gr=cd.z*2.*uCGrain,pore=clamp(cd.w,0.,1.)*uCPores;
 // 5 edge wear: arrises chipped irregularly, worse on some blocks; every edge also slightly rounded, so it catches grazing light
 float lc26=rkLod(pxs,26.);float chipN=rkT3(op*8.,1.)*.65+(lc26>0.?rkT3(op*26.,2.)*.35*lc26:0.);   // continuous round the arris: a chip takes from both faces
 float ww=.04*uCWear*(.4+1.1*h1(vSeed*5.3));
@@ -129,10 +133,11 @@ float damp=still*smoothstep(.0,.30,dq)*uCStreak,lime=still*smoothstep(-.10,-.01,
 float lft=vWorld.y/.9+rkTN(vec2(wh*.3,1.),14.)*.03,lid=h2(vec2(floor(lft),floor(vSeed*9.)));
 // 8 the formwork (owner, 2026-12-22, his picture of a wet concrete hall): the big walls were cast against panels 2.4 by 1.2 m. each took the pour a little differently,
 //   left its joint and four tie holes; iron in some of the holes has bled rust down the face for years
-float big=still*step(7.,max(fs.x,fs.y));vec2 pq=vec2(wh/2.4,vWorld.y/1.2);vec2 pid=floor(pq),pf=fract(pq);
-vec2 pj=min(pf,1.-pf)*vec2(2.4,1.2);float pjl=big*(1.-smoothstep(.004,.014+pxs,min(pj.x,pj.y)))*min(1.,.03/pxs);
+float big=still*step(7.,max(fs.x,fs.y)),old=smoothstep(-.22,.25,wn.y+.3*wm.z);   // old: where the face has weathered, its joints and holes have closed up
+vec2 pq=vec2(wh/2.4,vWorld.y/1.2);vec2 pid=floor(pq),pf=fract(pq);
+vec2 pj=min(pf,1.-pf)*vec2(2.4,1.2);float pjl=big*(1.-smoothstep(.004,.014+pxs,min(pj.x,pj.y)))*min(1.,.03/pxs)*(1.-.85*old);
 float ph=h2(pid+floor(vSeed*7.)),pt4=0.,rust=0.;
-if(big>.5){vec2 tc=(fract(pf*2.)-.5)*vec2(1.2,.6);vec2 tid=floor(pq*2.);float tr=length(tc);pt4=(1.-smoothstep(.026,.034+pxs,tr))*min(1.,.05/pxs);
+if(big>.5){vec2 tc=(fract(pf*2.)-.5)*vec2(1.2,.6);vec2 tid=floor(pq*2.);float tr=length(tc);pt4=(1.-smoothstep(.026,.034+pxs,tr))*min(1.,.05/pxs)*step(.30,h2(tid+1.3))*(1.-old);
  // the stain runs on past its own cell: this one's, and the one above it
  for(int i=0;i<3;i++){vec2 ti=tid+vec2(0.,float(i));float on=step(.80,h2(ti+3.7)),dy=float(i)*.6-tc.y,l=.25+1.3*h2(ti+9.1),wd=.018+.05*dy/l;
   float xo=tc.x+.02*rkTN(vec2(vWorld.y*2.,ti.x),15.);rust+=on*step(0.,dy)*exp(-xo*xo/(wd*wd))*pow(max(1.-dy/l,0.),1.3);}
@@ -140,32 +145,38 @@ if(big>.5){vec2 tc=(fract(pf*2.)-.5)*vec2(1.2,.6);vec2 tid=floor(pq*2.);float tr
 seam*=1.-big;pt=mix(pt,.5,big);   // the drawers' joints belong to the drawers
 vec3 col=diffuseColor.rgb;
 col*=1.+still*(lid-.5)*.20;
-col*=1.+big*(ph-.5)*.42;
-col*=(1.+mac*.5*uCMacro)*(1.+mes*.22*uCMacro)*(1.+gr*.06)*(.86+.28*pt);
+col*=1.+big*(ph-.5)*mix(.34,.10,old);
+col*=(1.+mac*.5*uCMacro)*(1.+(mes*.26+(wm.x*.62+rkT(vec2(wuv.y,-wuv.x)*1.13).y*.38)*.42)*uCMacro)*(1.+gr*.62)*(.86+.28*pt);
 col*=mix(vec3(1.015,1.,.985),vec3(.985,1.,1.015),clamp(.5+mac,0.,1.));
 col*=(1.-.4*run)*(1.-.55*pore);
 col=mix(col,col*1.18+.01,max(chip*.85,arris*.45));
 col*=(1.-.45*seam)*(1.-.55*handle);
-// fair-faced: a faint sheen, so the roughness variation shows in reflected light
-float rough=.66+big*(h2(pid+5.)-.5)*.22+mes*.14-run*.16+chip*.08+pore*.12+gr*.03+mac*.08;float metal=metalnessFactor;
+// dry and porous, .82 to .92; only damp shines (below)
+float rough=clamp(.87+big*(h2(pid+5.)-.5)*.04+mes*.04+chip*.02+pore*.05-gr*.06+mac*.02,.82,.92);float metal=metalnessFactor;
 // finishes by zone, as the game assigns them: raw (most), honed dark, pale mineral, brushed steel fronts
-if(fz>.6&&fz<.82){col*=.42;rough=.22+mes*.05+pore*.3+chip*.35;}
-else if(fz>=.82&&fz<.91){float av=dot(col,vec3(.333));col=mix(col,vec3(av),.6)*1.06+vec3(.016,.015,.013);rough=min(1.,rough+.06);}
+if(fz>.6&&fz<.82)col*=.50;
+else if(fz>=.82&&fz<.91){float av=dot(col,vec3(.333));col=mix(col,vec3(av),.6)*1.06+vec3(.016,.015,.013);}
 else if(fz>=.91){float br=vn(vec2(fw.x*50.,fw.y*.6+vSeed*9.));col=vec3(.46,.48,.51)*(.8+.3*br)*(1.-.5*seam);metal=.82;rough=.28+br*.16+chip*.1;}
-col=mix(col*(1.-.52*damp),col*1.2+vec3(.030,.032,.035),lime*.65);rough=mix(rough,.27+.10*mes,damp*.85);
+col=mix(col*(1.-.52*damp),col*1.2+vec3(.030,.032,.035),lime*.65);
+// where water lies and creeps: along the lip of every ledge, up from the foot of a wall, out of the joints. darker, and smoother, .35 to .48
+float seep=clamp(.5+.6*wm.w,0.,1.),lay=castF*(1.-step(.5,vMvT))*max(top*(1.-smoothstep(.10,.30+.9*seep,e)),
+  vert*step(1.,fs.y)*max(exp(-(fw.y+fs.y*.5)/(.10+.55*seep*seep)),.8*exp(-(fs.y*.5-fw.y)/(.05+.30*seep*seep))));
+lay=max(lay*smoothstep(.18,.55,seep),big*exp(-pj.y/.07)*smoothstep(.5,.8,seep)*(1.-old)*.8);
+col*=1.-.42*lay;rough=mix(rough,clamp(.415+mes*.07-gr*.10,.35,.48),clamp(max(damp,lay),0.,1.));
 col=mix(col,vec3(.20,.082,.034)*(.8+.6*mes),clamp(rust,0.,1.)*.8);rough=mix(rough,.85,rust*.6);
 col*=(1.-.5*pjl)*(1.-.78*pt4);
 // grime gathers at the foot of every wall and under every ledge
 col*=1.-.42*still*exp(-(fw.y+fs.y*.5)/.9)*step(2.,fs.y);
-float dust=top*smoothstep(.3,.75,fb(fuv*.7+vSeed*5.));col=mix(col,col*1.25+.02,dust*.6);rough=mix(rough,.95,dust*.8);
-diffuseColor.rgb=col;roughnessFactor=clamp(rough,.05,1.);metalnessFactor=metal;mir=(.16+1.5*damp)*(1.-.8*dust);mir0=.07;
-hgt=uCBump*(mes*.0016+gr*.0003-pore*.003-chip*.003*(.6+.4*chipN)-arris*aw*.5*clamp(.006/(pxs*2.),0.,1.)-run*.0003)-seam*.016-handle*.02-pjl*.006-pt4*.02;
+float dust=top*smoothstep(.3,.75,fb(fuv*.7+vSeed*5.))*(1.-lay);col=mix(col,col*1.25+.02,dust*.6);rough=mix(rough,.92,dust*.8);
+diffuseColor.rgb=col;roughnessFactor=clamp(rough,.05,1.);metalnessFactor=metal;mir=(.05+.75*max(damp,lay))*(1.-.8*dust);mir0=.07;cGl=castF>.5?.06+.6*lay:1.;
+hgt=uCBump*(mes*.0016-chip*.003*(.6+.4*chipN)-arris*aw*.5*clamp(.006/(pxs*2.),0.,1.)-run*.0003)-seam*vert*.016-handle*.02-pjl*.006-pt4*.02;   // the joint's relief on walls only: on a level face, seen low, it broke into dashes
+{vec3 ta=al.x>=al.y&&al.x>=al.z?vec3(0.,0.,1.):vec3(1.,0.,0.),tb=vert<.5?vec3(0.,0.,1.):vec3(0.,1.,0.);normal=cBend(normal,mat3(viewMatrix)*ta,mat3(viewMatrix)*tb,cd.xy*1.1*uCBump*(1.-.55*max(damp,lay)));}
 glow+=seam+handle;float ledge=step(fs.y,1.6)*step(9.,fs.x);
 cond=(1.-smoothstep(.03,.1,e))*step(.84,h1(vSeed*8.9))*1.2+ledge*(.35+.65*(1.-smoothstep(.05,.3,e)));gate=1.;
 totalEmissiveRadiance+=vec3(.35,.85,1.1)*label*.5*(.7+.3*sin(uTime*1.3+vSeed*40.));
 float sig=step(.97,h1(vSeed*3.3))*pow(fract(vWorld.y*.02-uTime*.05+vSeed*5.),30.)*.25;
 totalEmissiveRadiance+=uSigCol*seam*sig*.6;
-`);
+`, {decl: CONCRETE_GLSL + 'float cGl=1.;'});
   return {m, U};
 }
 

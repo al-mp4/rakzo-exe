@@ -17,8 +17,12 @@ export function stepMoon(M, dt, ax, ay, near, drag = 0, stall = 1, E = ECLIPSE){
   const r = Math.hypot(M.x, M.y) || 1e-6; if (r < near) { M.x *= near / r; M.y *= near / r; const v = (M.vx * M.x + M.vy * M.y) / near; if (v < 0) { M.vx -= v * M.x / near; M.vy -= v * M.y / near; } }   // it rests there, and slides round
   if (r > .5) { M.x *= .5 / r; M.y *= .5 / r; M.vx = M.vy = 0; }
   M.gap = Math.hypot(M.x - E.out * cx, M.y - E.out * cy); M.in = M.gap < E.fit / ez ? M.in + dt : Math.max(0, M.in - dt * 2); return M.in > E.keep; }
+// how far the moon can be pushed so many seconds after you arrive (ECLIPSE.time): it holds the pushing to the song
+export function reach(age, T = ECLIPSE.time){ const at = [T.push, T.clips, T.last, T.end], i = at.findIndex(s => age < s); return i < 0 ? T.reach[3] : i === 0 ? T.reach[0] : T.reach[i - 1] + (T.reach[i] - T.reach[i - 1]) * (age - at[i - 1]) / (at[i] - at[i - 1]); }
+// no new surge just before the clips, nor between them and the last push: the next one lands on the beat. shown: they have begun; on: one of them is up
+export const quiet = (age, shown, on, T = ECLIPSE.time) => age > T.clips - 5 && age < T.clips || shown && !on && age < T.last;
 // the surges. S {ht: seconds the hands have been on, at: when the next may come, n: how many, t0}; gives back how hard it pulls, and puts the strain (what you see and hear) in S.k
-export function stepSurge(S, dt, held, way, E = ECLIPSE){ const G = E.surge; if (held) S.ht += dt; S.began = false;
+export function stepSurge(S, dt, held, way, hush = false, E = ECLIPSE){ const G = E.surge; if (held) S.ht += dt; S.began = false; if (hush) S.at = Math.max(S.at, S.ht + .1);
   if (S.t0 == null && held && S.ht >= S.at && way > G.from) { S.t0 = 0; S.n++; S.began = true; } if (S.t0 == null) { S.k = 0; return 0; }
   S.t0 += dt; const u = S.t0, w = Math.min(1, u / G.warn), o = Math.max(0, Math.min(1, (u - G.warn - G.last) / G.fade)); S.k = w * w * (3 - 2 * w) * (1 - o * o * (3 - 2 * o));
   if (o >= 1) { S.t0 = null; S.k = 0; S.at = S.ht + G.every[0] + (G.every[1] - G.every[0]) * Math.random(); return 0; }
@@ -71,7 +75,7 @@ export function buildTask(n, ctx){
   // out, and some of them leave their places and form the number
   function moonDial(){
     const X = 1.5, Z = 3.3, Y = SHORE.floorY(X, Z), H = 1.02, HOME = [-.6, .27], E = ECLIPSE;
-    const M = {x: E.arrive * Math.cos(E.dir), y: E.arrive * Math.sin(E.dir), vx: 0, vy: 0, t: 0, in: 0, way: 0, dir: E.dir, held: false, lock: null, k: 0, keys: {}, told: false, face: 0}, S = {ht: 0, at: E.surge.first, n: 0, t0: null, k: 0};
+    const M = {x: E.arrive * Math.cos(E.dir), y: E.arrive * Math.sin(E.dir), vx: 0, vy: 0, t: 0, in: 0, way: 0, top: 0, n: 0, dir: E.dir, held: false, lock: null, k: 0, keys: {}, told: false, face: 0}, S = {ht: 0, at: E.surge.first, n: 0, t0: null, k: 0};
     SHORE.ST.moon = [M.x, M.y]; SHORE.ST.from = 52;
     // the stone: one of the beach's boulders, its top cut to a slope that faces you
     const g = scene.userData.stone(9, 18), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * .62, z = p.getZ(i) * .52; p.setXYZ(i, x, Math.min(p.getY(i) * 1.25 + .35, H - z * .62), z); }
@@ -130,10 +134,10 @@ export function buildTask(n, ctx){
       update(t, dt){ const pics = SHORE.pictures, ST = SHORE.ST; if (ST.age > E.hint && !M.told) { M.told = true; if (!M.held && !S.ht) ui.say && ui.say('the moon is closing over the sun. do not let it.'); }
         if (M.lock == null) { let ax = 0, ay = 0; if (M.held) for (const k in M.keys) if (M.keys[k]) { ax += KEY[k][0]; ay += KEY[k][1]; }
           if (pics.on && S.t0 == null && S.at > S.ht) S.at = Infinity; else if (!pics.on && S.at === Infinity) S.at = S.ht + 2.5;   // while they show, no others; one more after the last
-          const drag = stepSurge(S, dt, M.held, M.way), won = stepMoon(M, dt, ax, ay, E.arrive + (E.closest - E.arrive) * ss(0, E.creep, ST.age), drag, pics.on ? E.sky.stall : 1);
-          M.n = S.n; if (S.began) SHORE.roar(); if (M.held && M.way > E.sky.at && !M.pics) M.pics = pics.start();
+          const drag = stepSurge(S, dt, M.held, M.way, quiet(ST.age, M.pics, pics.on)), far = reach(ST.age), won = stepMoon(M, dt, ax, ay, E.arrive + (E.closest - E.arrive) * ss(0, E.creep, ST.age), drag, pics.on ? Math.min(E.sky.stall, far) : far);
+          M.top = Math.max(M.top, M.way); if (S.began) { SHORE.roar(); if (ST.age > E.time.end) M.n++; } if (M.held && ST.age > E.time.clips && M.top > E.sky.at && !M.pics) M.pics = pics.start();
           if (M.held) tell(S.k > .3 ? 'surge' : M.in > .1 ? 'keep' : pics.on ? 'sky' : S.n ? 'back' : 'push');
-          if (won) { M.lock = t; done(); tell('done'); setTimeout(() => M.held && ui.closePanel(), 2600); }
+          if (won) { M.lock = t; done(); tell('done'); setTimeout(() => M.held && ui.closePanel(), 1500); }
         } else { S.k *= Math.exp(-dt * 2); const f = 1 - Math.exp(-dt * .45 * ss(0, 3, t - M.lock)); M.x += (HOME[0] - M.x) * f; M.y += (HOME[1] - M.y) * f; }   // it lets go, and drifts off to where it will wait
         ST.strain = S.k; duck(Math.min(S.k > .15 ? E.surge.song : 1, pics.on ? E.sky.song : 1), S.k > .15 || pics.on ? 1.2 : 3);
         ST.moon[0] = M.x; ST.moon[1] = M.y; M.k += ((M.held && M.lock == null ? 1 : 0) - M.k) * (1 - Math.exp(-dt * 2.5)); SHORE.U.uHand.value = M.k;

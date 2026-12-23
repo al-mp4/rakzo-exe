@@ -2,7 +2,15 @@
 // interlock down the middle in 6 m fingers; it parts at y 8, the upper half rising and the lower one sinking along rails on the shaft's walls.
 // lit by its own shader, the same in Threshold's scene and in the room's, so the swap between them stays invisible.
 // set(p), p 0..1 in even time: to .2 the bolts draw back, it shudders, settles and parts by a hand's breadth; from .2 the halves travel. shut again it runs in reverse
-import {NOISE, FAIR} from './chapel.js';
+export const NOISE = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}`;
+// fair-faced concrete, p in metres: boards of its shuttering, their grain, pores, the tie holes, and streaks below them. a tone round 1
+export const FAIR = `float fair(vec2 p){float px=length(fwidth(p)),lf=p.y/.5+.02*n2(vec2(p.x*.8,3.)),id=floor(lf),fy=fract(lf),kf=smoothstep(.024,.006,px),bx=p.x/2.4+h(vec2(id,7.)),bi=floor(bx),w=.008+px*1.3;
+        float seam=(1.-smoothstep(0.,w,min(min(fy,1.-fy)*.5,min(fract(bx),1.-fract(bx))*2.4)))*clamp(.020/w,0.,1.),grain=mix(.5,n2(vec2(p.x*1.7+bi*9.,p.y*34.+id*5.)),smoothstep(.020,.005,px));
+        float mot=n2(p*1.9)*.45+n2(p*vec2(4.7,5.3))*.33+n2(p*13.)*.22,run=smoothstep(.50,.82,n2(vec2(p.x*3.6,p.y*.10))*.68+n2(vec2(p.x*12.,p.y*.3))*.32);
+        vec2 q=(vec2(fract(p.x/1.2),fract(p.y/1.5+.17))-.5)*vec2(1.2,1.5),pc=p*9.,pi=floor(pc);float r=length(q),tie=(1.-smoothstep(.026,.034+px,r))*smoothstep(.06,.02,px);
+        float below=smoothstep(.05,.0,abs(q.x+.01*(n2(vec2(p.y*9.,id))-.5)))*smoothstep(0.,.05,-q.y)*smoothstep(.62,.05,-q.y)*smoothstep(.06,.02,px),pr=h(pi+3.),pore=step(.70,pr)*smoothstep(.08+.5*(pr-.7),.03,length(fract(pc)-.5-(vec2(h(pi),h(pi+9.))-.5)*.5))*kf;
+        return (.86+.28*h(vec2(id,bi)))*(.70+.60*mot)*(.88+.24*grain)*(1.-.45*seam)*(1.-.34*run)*(1.-.72*tie)*(1.-.22*below)*(1.-.45*pore)*1.12;}`;
 
 const W = 12.25, Y0 = -10, Y1 = 26, MID = 8, COURSE = 6, FING = .6, GAP = .14, TRAVEL = Y1 - MID + .05, CLAMPS = [-4, 2.2, 11, 17, 23];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -14,8 +22,8 @@ export function gateAt(p, still = false){
 }
 export const GATE_TRAVEL = TRAVEL;
 
-export function buildGate({THREE, x, z, uTime, uPx, still = false}){
-  const U = {uX: {value: x}, uZ: {value: z}, uSeam: {value: .3}, uLeak: {value: 0}, uGap: {value: 0}, uLift: {value: 0}, uT: uTime, uT0: {value: -99}, uPx};
+export function buildGate({THREE, x, z, uTurn, uTime, uPx, still = false}){   // uTurn: from the world to the tunnel's coordinates (threshold-v3.html, TURN)
+  const U = {uTurn, uX: {value: x}, uZ: {value: z}, uSeam: {value: .3}, uLeak: {value: 0}, uGap: {value: 0}, uLift: {value: 0}, uT: uTime, uT0: {value: -99}, uPx};
   const group = new THREE.Group(); group.position.set(x, 0, z);
   // one geometry per moving part, gathered here: position, normal, and which material (0 concrete, 1 steel, 2 the amber seam)
   const part = () => { const P = [], N = [], M = [];
@@ -29,11 +37,11 @@ export function buildGate({THREE, x, z, uTime, uPx, still = false}){
       mesh(){ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aM', new THREE.Float32BufferAttribute(M, 1));
         const o = new THREE.Mesh(g, MAT); group.add(o); return o; }}; };
   const MAT = new THREE.ShaderMaterial({fog: false, uniforms: U,
-    vertexShader: 'attribute float aM;varying vec3 vP;varying vec3 vO;varying vec3 vN;varying float vM;uniform float uX,uZ;void main(){vM=aM;vO=position;vN=normal;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz-vec3(uX,0.,uZ);gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `uniform float uX,uZ,uSeam,uLeak,uGap,uLift,uT;varying vec3 vP;varying vec3 vO;varying vec3 vN;varying float vM;${NOISE}${FAIR}
+    vertexShader: 'attribute float aM;varying vec3 vP;varying vec3 vO;varying vec3 vN;varying float vM;uniform mat4 uTurn;uniform float uX,uZ;void main(){vM=aM;vO=position;vN=normal;vec4 w=modelMatrix*vec4(position,1.);vP=(uTurn*w).xyz-vec3(uX,0.,uZ);gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader: `uniform mat4 uTurn;uniform float uX,uZ,uSeam,uLeak,uGap,uLift,uT;varying vec3 vP;varying vec3 vO;varying vec3 vN;varying float vM;${NOISE}${FAIR}
       vec3 N,V;float gl,wr;vec3 alb;vec3 sum;
       void lamp(vec3 L,float fall,vec3 c){float d=length(L);vec3 l=L/d,H=normalize(l+V);float nl=max(dot(N,l),0.);sum+=c*fall*(alb*(nl*.85+.06)+pow(max(dot(N,H),0.),gl)*wr*nl);}
-      void main(){N=normalize(vN);vec3 cam=cameraPosition-vec3(uX,0.,uZ);V=normalize(cam-vP);sum=vec3(0.);
+      void main(){N=normalize(vN);vec3 cam=(uTurn*vec4(cameraPosition,1.)).xyz-vec3(uX,0.,uZ);V=normalize(cam-vP);sum=vec3(0.);
         if(vM>1.5){gl_FragColor=vec4(vec3(3.4,1.25,.22)*uSeam*(vN.z<-.5||vO.z<0.?.22:1.)*(.82+.18*sin(vO.y*.9-uT*.8)),1.);return;}
         vec2 q=abs(N.z)>.5?vO.xy:abs(N.x)>.5?vO.zy:vO.xz;float face=step(.95,max(abs(N.z),max(abs(N.x),abs(N.y))));   // 0 on a chamfer: rubbed paler there
         if(vM<.5){float f=mix(1.,fair(q*vec2(.52,.46)+vec2(3.,.4)),.72)*(.84+.32*n2(q*7.));alb=vec3(.200,.190,.178)*f*mix(2.3,1.,face);gl=9.;wr=mix(.10,.03,face);}

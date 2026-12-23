@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>rakzo.exe, threshold v3</title>
+<title>Unallocated</title>
 <!-- THRESHOLD v3. the quality benchmark for room 00. mysterious, beautiful, surreal; never a horror game. not wired to the real game yet. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@300;400;500&display=swap" rel="stylesheet">
@@ -19,6 +19,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #gate h1{font:300 clamp(34px,6vw,52px)/1 var(--disp);letter-spacing:-.01em;margin:14px 0 26px}
 #gate p{font:12px/1.8 var(--mono);color:var(--mute);margin:0}
 #gate p b{color:var(--ink);font-weight:400}
+#film{position:absolute;inset:0;background:#000}
+#film video{width:100%;height:100%;object-fit:cover;display:block}
+#film::before{content:'';position:absolute;inset:60% 0 0;background:linear-gradient(#0000,#000b)}
+#film p{position:absolute;left:8vw;right:8vw;bottom:15vh;text-align:center;font:300 clamp(17px,2vw,25px)/1.4 var(--disp);color:var(--ink);text-shadow:0 0 18px #000,0 0 5px #000;opacity:0;animation:line var(--d) linear var(--a) both paused}
+#film p.title{bottom:10vh;font-size:clamp(26px,4.4vw,64px);line-height:1;letter-spacing:.44em;padding-left:.44em;color:#f6e6c4;text-shadow:0 0 26px #d99a3e99,0 0 60px #000;animation-name:title;animation-timing-function:ease-out}
+#film.on p{animation-play-state:running}
+@keyframes line{0%,100%{opacity:0}14%,84%{opacity:1}}
+@keyframes title{0%{opacity:0;letter-spacing:.36em}100%{opacity:1;letter-spacing:.44em}}
+#film~.in #go{position:absolute;left:0;right:0;bottom:4.5vh;text-align:center;font-size:14px;color:var(--ink);text-shadow:0 0 10px #000,0 0 4px #000}
+#film~.in>:not(#go){display:none}
 #black{position:fixed;inset:0;background:#000;pointer-events:none;z-index:5;transition:opacity 6s cubic-bezier(.5,0,.3,1)}
 #white{position:fixed;inset:0;background:#fbf9f6;pointer-events:none;z-index:5;opacity:0}
 #label{position:fixed;left:40px;bottom:40px;font:11px var(--mono);letter-spacing:.16em;color:var(--mute);opacity:0;transition:opacity 3s var(--ease)}
@@ -50,14 +60,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <div id="black"></div>
 <div id="white"></div>
 <div id="gate"><div class="in">
-  <div class="k">rakzo.exe / sector 00</div>
+  <div class="k">unallocated / sector 00</div>
   <h1>threshold</h1>
   <p>sound on. headphones if you have them.</p>
   <p id="go" style="margin-top:18px"><b>click</b> to connect</p>
 </div></div>
 <div id="number" aria-live="polite"></div><div id="label"><span>sector 00</span><b>threshold</b></div>
 <div id="dot" hidden></div>
-<div id="prompt"><span id="pkey">E</span><i id="ptext" style="font-style:normal">read README.txt</i></div>
+<div id="prompt"><span id="pkey">E</span><i id="ptext" style="font-style:normal">read the note</i></div>
 <div id="keys" hidden></div>
 <div id="perf"></div>
 <div id="self" hidden></div>
@@ -68,7 +78,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script>
 window.__v = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? Date.now() : Date.parse(document.lastModified) || 0;
 document.write('<script type="importmap">' + JSON.stringify({imports: Object.assign({three: '../vendor/three.module.min.js'}, Object.fromEntries(
-  ['./threshold/ring.js', './threshold/crash.js', './music/room.js', './music/chapel.js', './music/gate.js', './music/puzzle.js', './music/seven.js', './music/music.js', './music/synth.js', './music/score.js', './music/lore.js', './vault/vault.js', './shore/shore.js', './shore/dressing.js', './shore/tasks.js', '../gfx/materials.js', '../gfx/particles.js']
+  ['./threshold/ring.js', './threshold/crash.js', './music/room.js', './music/club.js', './music/gate.js', './music/puzzle.js', './music/seven.js', './music/music.js', './music/synth.js', './music/score.js', './music/lore.js', './vault/vault.js', './shore/shore.js', './shore/basalt.js', './shore/dressing.js', './shore/tasks.js', '../gfx/materials.js', '../gfx/noisetex.js', '../gfx/particles.js']
     .map(m => [m, m + '?v=' + window.__v])))}) + '<\/script>');
 </script>
 <script type="module">
@@ -132,6 +142,7 @@ vec3 hazeCol(vec3 rd, vec3 base){
   c+=vec3(.016,.012,.03)*exp(-abs(rd.y)*3.)*(1.-s);    // faint violet around the horizon everywhere else
   float wm=smoothstep(.75,1.35,base.r/base.b);          // 0 in the cold haze of the threshold, 1 in the amber of the crossing (owner brief 2026-12-21)
   c+=mix(vec3(.022,.03,.046),vec3(.15,.078,.026),wm)*pow(s,mix(5.,3.,wm))*exp(-abs(rd.y)*mix(5.,3.,wm));  // the light behind the far structures
+  c+=vec3(.004,.017,.022)*(1.-wm)*smoothstep(-.10,.75,rd.y)*(.35+.65*s);   // cold light from high above the far end, teal (owner, 2026-12-22, his picture)
   c+=vec3(.005,.004,.010)*smoothstep(0.,-.45,rd.y);     // the abyss glows faintly violet (owner, 2026-12-22, "kind of blunt": this and the height haze lay flat over the lower walls; both halved)
   return c;
 }
@@ -163,6 +174,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   #else
   float fden=.006;
   #endif
+  if(HZK>.99)fden*=fdist/(fdist+26.)*(1.+1.1*smoothstep(20.,110.,fdist));   // the place itself: clear at your feet, then its walls part from one another. the far structures (HZK) as they were
   float fa=hazeAmt(rdw,fdist*HZK,cameraPosition.y,fden);
   gl_FragColor.rgb=mix(gl_FragColor.rgb,hazeCol(rdw,fogColor),fa); }
 #endif`;
@@ -198,7 +210,7 @@ function run(mat, target){ quad.material = mat; renderer.setRenderTarget(target)
    MATERIALS. one patched standard material per architectural identity, all sharing the same
    face-space detail generator (no textures to download, nothing tiles):
      CONCRETE  the drawers: rough, pale, panel seams, handle grooves, rain streaks, worn edges
-     STONE     the walkway: dark polished basalt with brushed-steel inlays and light spilling from its edges
+     STONE     the walkway: weathered concrete, damp along its edges and joints (WET); elsewhere dark polished basalt
      VOIDM     the monoliths: almost black, light-absorbing, engraved, faint thin-film iridescence at grazing angles
      METALM    ribs, frames, drums: brushed dark steel with bright worn edges
      TOWER     the far structures: simple masses whose light bands wake up during the transformation
@@ -225,7 +237,7 @@ function archMat(kind, params, physical = false, defines = {}){
   m.defines = Object.assign({[kind]: ''}, defines);
   m.customProgramCacheKey = () => 'arch_' + kind + JSON.stringify(defines);
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, FIELDS, SHARED);
+    Object.assign(sh.uniforms, FIELDS, SHARED, 'CTEX' in defines ? {uCN: {value: GFX.concreteTexture()}} : {});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float aSeed;uniform vec4 uF[4];uniform vec4 uFP[4];uniform float uTime;uniform float uWake;uniform vec3 uWakeC;
@@ -301,14 +313,16 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 float fb(vec2 p){return vn(p)*.55+vn(p*2.3)*.28+vn(p*5.1)*.17;}
 uniform float uWarm;
 ${SLAB_LIGHT}
-float lineAA(float d,float w){float fw=fwidth(d)+1e-4;return 1.-smoothstep(w-fw,w+fw,abs(d));}`)
+float lineAA(float d,float w){float fw=fwidth(d)+1e-4;return 1.-smoothstep(w-fw,w+fw,abs(d));}
+${'CTEX' in defines ? GFX.CONCRETE_GLSL : ''}${'WET' in defines ? 'float cGl=1.;' : ''}`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>' + ('WET' in defines ? '\ngl_FragColor.a=cGl;' : ''))   // how much it may mirror, for SSR
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
   vec3 al=abs(vLocal);vec2 fuv;vec2 ed;vec2 fs;float vert;float top=0.;
   if(al.x>=al.y&&al.x>=al.z){fuv=vec2(vLocal.z*vScale.z,vLocal.y*vScale.y);fs=vScale.zy;vert=1.;}
   else if(al.y>=al.z){fuv=vec2(vLocal.x*vScale.x,vLocal.z*vScale.z);fs=vScale.xz;vert=0.;top=step(0.,vLocal.y);}
   else{fuv=vec2(vLocal.x*vScale.x,vLocal.y*vScale.y);fs=vScale.xy;vert=1.;}
-  ed=fs*.5-abs(fuv);
+  fuv=clamp(fuv,-.5*fs,.5*fs);ed=fs*.5-abs(fuv);   // clamped: seen edge on it lies far outside the block, and exp() of that was infinite (gfx/materials.js)
   vec2 fw=fuv;fuv+=vec2(vSeed*37.,vSeed*11.);
   float e=min(ed.x,ed.y);float hgt=0.;float glow=0.;float cond=0.;float gate=step(.5,h1(vSeed*4.7+.3));
   vec3 Vv=normalize(vViewPosition);float ndv=clamp(abs(dot(normal,Vv)),0.,1.);
@@ -345,21 +359,26 @@ float lineAA(float d,float w){float fw=fwidth(d)+1e-4;return 1.-smoothstep(w-fw,
   roughnessFactor=clamp(.15+(n-.5)*.04+smudge*.06+scratch*.07+fine*.012,.05,1.);   // the Archives: polished, a little breath on it, no more (owner, 2026-12-22)
 #endif
 #ifdef WET
-  // the causeway is wet: a film that gathers in the worn places, still as glass; the stone round it dark with damp (owner, 2026-12-21: "better materials for each area")
-  // it was a film from edge to edge at your feet, black and empty: the puddles are fewer now, and between them lies the concrete itself: grit and broken stone, pores, hairline cracks, cast joints with chipped lips that hold the damp (owner, 2026-12-22)
-  {vec2 q=vWorld.xz;float px=fwidth(q.x)+fwidth(q.y),near=1.-smoothstep(.008,.03,px),jd=fract((fw.y+.5)/3.)-.5,chip=vn(q*vec2(11.,3.));
-   float pw=.80*fb(q*vec2(.62,.23)+4.)+.20*fb(q*3.1)+.03*exp(-pow(vWorld.x/.9,2.))-.05*smoothstep(1.5,2.,abs(vWorld.x))+.07*exp(-abs(jd)*26.)*chip;
-   float pd=top*smoothstep(.575,.60,pw),dk=top*smoothstep(.49,.575,pw),dry=top*(1.-dk),mark=top*smoothstep(.535,.56,pw)*(1.-smoothstep(.56,.58,pw));
-   float st=vn(q*34.),grit=(vn(q*90.)-.5)*near,stone_=smoothstep(.60,.74,st)*near,pore=smoothstep(.80,.88,vn(q*37.+7.))*near;
-   float cv=abs(fb(q*.8+11.)-.5),crack=(1.-smoothstep(.0012,.004+fwidth(cv),cv))*smoothstep(.45,.62,vn(q*.31+2.))*near;
-   float jw=.0022+.0045*smoothstep(.55,.95,chip),jl=top*lineAA(jd,jw)*(1.-joint);
-   float tone=.55+1.25*fb(q*1.7+2.)+.55*fb(q*7.);
-   diffuseColor.rgb*=mix(1.,mix(1.9*tone,.62*tone,dk)*(1.+.7*grit),top);
-   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(1.45+.9*(vn(floor(q*34.)*.37)-.5)),top*stone_*(1.-pd)*.7);
-   diffuseColor.rgb*=1.-top*(1.-.6*pd)*clamp(.75*pore+.7*crack+.8*jl,0.,.9);
-   diffuseColor.rgb+=vec3(.026,.027,.027)*mark*smoothstep(.3,.7,vn(q*2.7));
-   roughnessFactor=mix(mix(roughnessFactor+.22*dry+.10*dry*grit,.27+.10*stone_,dk*.8),.07,pd);
-   hgt=(hgt+top*(grit*.0016+stone_*.0016-pore*.0026-crack*.0030-jl*.0040))*(1.-pd*.97);}
+  // the causeway: weathered porous concrete, .82 to .92 rough, cast in 3 m lengths; damp only where water would lie, along both edges and in the joints, .35 to .48
+  // (owner, 2026-12-22, his picture of a dark causeway; until then it had mirror puddles, and pits whose square noise showed)
+  {vec2 q=vWorld.xz;float jd=fract((fw.y+.5)/3.)-.5,mac=fb(q*vec2(.55,.21)+4.),k=clamp(fb(q*.37+9.)*1.6-.3,0.,1.),seep=fb(q*vec2(.9,.55)+21.);
+#ifdef CTEX
+   vec4 cd=cDetail(q,k);
+#else
+   vec4 cd=vec4(0.);
+#endif
+   float pore=clamp(cd.w,0.,1.);
+   float jl=top*lineAA(jd,.0022+.0030*smoothstep(.45,.9,fb(q*vec2(4.3,1.)+3.)));
+   float lay=top*clamp(max(1.-smoothstep(.10,.18+1.25*seep*seep,ed.x),max((1.-smoothstep(.02,.05+.24*seep,abs(jd)*3.))*.9*smoothstep(.30,.52,seep),.75*smoothstep(.56,.70,mac))),0.,1.);
+   diffuseColor.rgb*=mix(1.,(.15+2.3*mac+1.1*fb(q*vec2(2.9,2.1)+31.))*(1.+1.9*cd.z),top);
+   diffuseColor.rgb*=1.-top*clamp(.42*pore+.75*jl,0.,.85);
+   diffuseColor.rgb*=1.-.62*lay;
+   roughnessFactor=mix(clamp(.87+(mac-.5)*.10+pore*.04-cd.z*.08,.82,.92),clamp(.41+(seep-.5)*.12-cd.z*.10,.35,.48),lay);
+   hgt=-top*jl*.0045;cGl=mix(1.,.04+.60*lay,top);
+#ifdef CTEX
+   normal=cBend(normal,mat3(viewMatrix)*vec3(1.,0.,0.),mat3(viewMatrix)*vec3(0.,0.,1.),cd.xy*top*1.25*(1.-.55*lay));
+#endif
+  }
 #endif
 #ifdef VEIN
   // black marble: veins that run one way across the floor, wander, fork and break off, with finer ones crossing them
@@ -450,6 +469,13 @@ float lineAA(float d,float w){float fw=fwidth(d)+1e-4;return 1.-smoothstep(w-fw,
 #endif
   glow+=seam+handle;float ledge=step(fs.y,1.6)*step(9.,fs.x);cond=(1.-smoothstep(.03,.1,e))*step(.84,h1(vSeed*8.9))*1.2+ledge*(.35+.65*(1.-smoothstep(.05,.3,e)));gate=1.;
   float dust=top*smoothstep(.3,.75,fb(fuv*.7+vSeed*5.));diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.25+.02,dust*.6);roughnessFactor=mix(roughnessFactor,.95,dust*.8);
+#ifdef CTEX
+  // the low tier's share of the weathered concrete (gfx/materials.js has the full one): the same texture and roughness, damp on ledges and at the foot of walls
+  {vec2 wuv=vMvT>.5?fuv:vert<.5?vWorld.xz:vec2(al.x>=al.z?vWorld.z:vWorld.x,vWorld.y);vec4 cd=cDetail(wuv,clamp(fb(wuv*.11)*1.6-.3,0.,1.));
+   float lay=max(top*(1.-smoothstep(.10,.70,e)),vert*step(1.,fs.y)*exp(-(fw.y+fs.y*.5)/.3))*smoothstep(.35,.60,fb(wuv*vec2(.55,.40)+7.));
+   if(fin<.91){diffuseColor.rgb*=(.62+.76*fb(wuv*vec2(.42,.23)+13.))*(1.+1.2*cd.z)*(1.-.4*clamp(cd.w,0.,1.))*(1.-.42*lay);roughnessFactor=mix(clamp(.87+(n-.5)*.08-cd.z*.10,.82,.92),.42,lay);
+    normal=cBend(normal,mat3(viewMatrix)*(al.x>=al.y&&al.x>=al.z?vec3(0.,0.,1.):vec3(1.,0.,0.)),mat3(viewMatrix)*(vert<.5?vec3(0.,0.,1.):vec3(0.,1.,0.)),cd.xy);}}
+#endif
   totalEmissiveRadiance+=vec3(.35,.85,1.1)*label*.5*(.7+.3*sin(uTime*1.3+vSeed*40.));
   float sig=step(.97,h1(vSeed*3.3))*pow(fract(vWorld.y*.02-uTime*.05+vSeed*5.),30.)*.25;
   totalEmissiveRadiance+=uSigCol*seam*sig*.6;
@@ -468,8 +494,7 @@ float lineAA(float d,float w){float fw=fwidth(d)+1e-4;return 1.-smoothstep(w-fw,
   return m;
 }
 const MAT = {
-  concrete: archMat('CONCRETE', {color: '#5d6064', roughness: .8, metalness: .03, envMapIntensity: .5}),
-  stone: archMat('STONE', {color: '#26282c', roughness: .2, metalness: 0, envMapIntensity: 1.2}),
+  concrete: archMat('CONCRETE', {color: '#5d6064', roughness: .8, metalness: .03, envMapIntensity: .5}, false, GFX ? {CTEX: ''} : {}),
   void: archMat('VOIDM', {color: '#0e0f12', roughness: .34, metalness: 0, envMapIntensity: 1, iridescence: .55, iridescenceIOR: 1.35, iridescenceThicknessRange: [220, 520]}, true),
   metal: archMat('METALM', {color: '#4a4e55', roughness: .36, metalness: .92, envMapIntensity: 1.1}),
   tower: archMat('TOWER', {color: '#2a2c31', roughness: .9, metalness: 0, envMapIntensity: .2}, false, {HZK: '.62'}),
@@ -478,8 +503,8 @@ const MAT = {
   // the destination (Music Room): a little paler and less hazed than the far structures, so it reads from the causeway a kilometre away
   hero: archMat('TOWER', {color: '#30333a', roughness: .82, metalness: 0, envMapIntensity: .3}, false, {HZK: '.3'}),
 };
-// Assignment 08. the causeway alone gets a less glossy stone (07.1: at .2 the low moon's glint clips to white); platforms keep theirs
-MAT.cause = archMat('STONE', {color: '#3b3e42', roughness: .5, metalness: 0, envMapIntensity: 1.5}, false, {WET: ''});
+// the causeway and its small bridge: one concrete (its texture comes with gfx/; without it, on the CDN fallback, the same tones laid flat)
+MAT.cause = MAT.stone = archMat('STONE', {color: '#474a4e', roughness: .87, metalness: 0, envMapIntensity: 2.3}, false, GFX ? {WET: '', CTEX: ''} : {WET: ''});
 // the material hierarchy (Assignment 04, gfx/materials.js on this file's own archMat): concrete everywhere, dark metal on the
 // structure, the iridescent film only on the monoliths, signal glass only in the louvre. the other black surfaces lose their
 // iridescence, so the film is rare. chosen once, at startup: starting on the low tier, or on the CDN fallback, keeps the original
@@ -640,8 +665,8 @@ blk('stone', -3.1, -.8, -22, 2.6, 1.6, 2.6);
 blk('concrete', -8, -.8, -22, 7.6, 1.6, 7.6);
 [2, -20, -40, -60].forEach(z => { blk('concrete', 0, -82, z, 3.4, 162, 3.4); blk('metal', 0, -2.2, z, 5, 1.2, 4.6); });
 blk('concrete', -8, -82, -22, 4.4, 162, 4.4); blk('concrete', 0, -82.725, -104, 5, 160.55, 5);   // the slab's pier: its head sits under the slab model's keel
-const PORTAL = {a: blk('metal', -2.5, 3.2, -76, .55, 6.4, .55), b: blk('metal', 2.5, 3.2, -76, .55, 6.4, .55), lintel: blk('metal', 0, 6.65, -76, 5.6, .5, .55)};
-// the lectern under the starburst: where README.txt lives
+R(); R(); R();   // was a gate of three steel bars across the causeway, its posts beside it over nothing (owner, 2026-12-23: "floating in the air ... delete it completely")
+// the lectern under the starburst: where the note lies
 blk('metal', -8, .5, -22, .7, 1, .7);
 blk('metal', -7.98, 1.03, -22, .95, .07, .8, 0, 0, -.32);
 // ---- overhead: beams spanning the atrium, some broken, and one monolith hanging with nothing holding it ----
@@ -758,9 +783,9 @@ const SEAM = new THREE.Mesh(new THREE.PlaneGeometry(5000, 70), new THREE.ShaderM
   uniforms: {uI: {value: 1}, uT: SHARED.uTime, uOpen: {value: 0}},
   vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform float uI,uT,uOpen;varying vec3 vP;
-  void main(){float x=vP.x,y=vP.y;float lens=exp(-pow(x/430.,2.));float hT=1.1+uOpen*15.*lens;float dy=abs(y)-hT;
-    float d=max(dy,0.);float line=exp(-d*d/(1.2+uOpen*.6));
-    vec3 red=vec3(7.,.36,.46);vec3 c=red*line*mix(1.,.7,uOpen);
+  void main(){float x=vP.x,y=vP.y;float lens=exp(-pow(x/430.,2.));float hT=.35+uOpen*15.75*lens;float dy=abs(y)-hT;
+    float d=max(dy,0.);float line=exp(-d*d/(.8+uOpen));
+    vec3 red=mix(vec3(2.,.11,.08),vec3(7.,.36,.46),uOpen);vec3 c=red*line*mix(1.,.7,uOpen)+vec3(.085,.007,.008)*exp(-d*.075)*(1.-uOpen)*(1.-smoothstep(20.,34.,d));   // a hair of light, and its glow in the mist
     if(dy<0.){float k=smoothstep(0.,1.4,-dy)*uOpen;vec3 inner=vec3(.32,.3,.62)*(.55+.45*sin(y*1.7-uT*.6))*(.7+.3*sin(x*.02+uT*.3));c=mix(red,inner,k);}
     float fl=.94+.06*sin(uT*.7+x*.01)*sin(uT*1.3);
     c*=uI*fl*(1.-smoothstep(1700.,2500.,abs(x)));gl_FragColor=vec4(c,1.);}`}));
@@ -836,7 +861,7 @@ const star = (() => {
 // the page on the lectern
 const PAGE = (() => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 360; const x = c.getContext('2d');
-  x.fillStyle = '#0b0e12'; x.fillRect(0, 0, 512, 360); x.fillStyle = '#d9e6f0'; x.font = '500 30px IBM Plex Mono, Consolas, monospace'; x.fillText('README.txt', 36, 64);
+  x.fillStyle = '#0b0e12'; x.fillRect(0, 0, 512, 360); x.fillStyle = '#d9e6f0'; x.font = '500 30px IBM Plex Mono, Consolas, monospace'; x.fillText('NOTE', 36, 64);
   x.fillStyle = 'rgba(200,220,235,.55)'; for (let i = 0; i < 7; i++) x.fillRect(36, 110 + i * 32, 140 + ((i * 97) % 300), 8);
   x.strokeStyle = 'rgba(160,210,240,.5)'; x.lineWidth = 2; x.strokeRect(10, 10, 492, 340);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
@@ -1116,7 +1141,9 @@ vec3 marchDir(vec3 rd,float len,float dith){
   float tail=len>L?(1.-exp(-(len-L)*uDTail))/uDTail*exp(-max(uCP.y+rd.y*L+6.,0.)*uDH):0.;
   return uDC*uDDen*ph*(acc+tail*.8);}
 void main(){
-  float d=texture2D(tDepth,v).r;vec4 ndc=vec4(v*2.-1.,d*2.-1.,1.);vec4 vp=uPI*ndc;vp/=vp.w;vec3 wp=(uCW*vp).xyz;
+  // a cable thinner than a pixel cut the light into dashes: what stands in front of both its neighbours, left and right or above and below, is looked past (owner, 2026-12-23)
+  vec2 o=1.5/vec2(textureSize(tDepth,0));float d=texture2D(tDepth,v).r;d=max(d,max(min(texture2D(tDepth,v-vec2(o.x,0.)).r,texture2D(tDepth,v+vec2(o.x,0.)).r),min(texture2D(tDepth,v-vec2(0.,o.y)).r,texture2D(tDepth,v+vec2(0.,o.y)).r)));
+  vec4 ndc=vec4(v*2.-1.,d*2.-1.,1.);vec4 vp=uPI*ndc;vp/=vp.w;vec3 wp=(uCW*vp).xyz;
   vec3 rd=wp-uCP;float len=min(length(rd),400.);rd=normalize(rd);
   float dith=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uT*.61803);
   vec3 acc=march(uSM,uSMat,uLP,uLD,uLC,uCos,uCosIn,uLen,uSteps,.0003,.42,rd,len,dith);
@@ -1142,10 +1169,10 @@ void main(){float d=texture2D(tDepth,v).r;if(d>=.99999){gl_FragColor=vec4(1.);re
     float sz=vpos(su).z;occ+=step(S.z+.08,sz)*smoothstep(0.,1.,R/abs(P.z-sz));}
   float ao=1.-occ/uN;ao=mix(1.,ao,exp(-length(P)*uFd));gl_FragColor=vec4(vec3(ao),1.);}`,
   {tDepth: {value: rtScene.depthTexture}, uP: {value: new THREE.Matrix4()}, uPI: {value: new THREE.Matrix4()}, uTex: {value: new THREE.Vector2()}, uR: {value: 1.6}, uN: {value: 12}, uFd: {value: .0045}});
-const SSR = mkPass(`uniform sampler2D tDepth,tCol;uniform mat4 uP,uPI,uCW;uniform vec2 uTex;uniform float uSteps,uT;varying vec2 v;
+const SSR = mkPass(`uniform sampler2D tDepth,tCol;uniform mat4 uP,uPI,uCW;uniform vec2 uTex;uniform float uSteps,uT,uGl,uMx;varying vec2 v;
 ${DEPTH_FN}${NORMAL_FN}
 void main(){float d=texture2D(tDepth,v).r;if(d>=.99999){gl_FragColor=vec4(0.);return;}
-  vec3 P=vpos(v);vec3 N=vnorm(v,P,uTex);float up=(mat3(uCW)*N).y;float m=smoothstep(.93,.985,up);if(m<=0.){gl_FragColor=vec4(0.);return;}
+  vec3 P=vpos(v);vec3 N=vnorm(v,P,uTex);float up=(mat3(uCW)*N).y;float m=smoothstep(.93,.985,up)*mix(1.,clamp(texture2D(tCol,v).a,0.,1.),uGl);if(m<=0.){gl_FragColor=vec4(0.);return;}
   vec3 V=normalize(P),Rv=reflect(V,N);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uT*.618);
   float t=.25+.35*j,tp=0.;vec3 hc=vec3(0.);float hit=0.;
@@ -1156,9 +1183,9 @@ void main(){float d=texture2D(tDepth,v).r;if(d>=.99999){gl_FragColor=vec4(0.);re
       vec2 ef=smoothstep(0.,.08,hu)*smoothstep(0.,.08,1.-hu);hc=texture2D(tCol,hu).rgb;hit=ef.x*ef.y*(1.-smoothstep(40.,90.,b));break;}
     tp=t;t*=1.17;}
   float fr=.04+.96*pow(1.-max(dot(-V,N),0.),5.);
-  hc=min(hc,vec3(2.2));
+  hc=uMx<1.?hc*min(1.,uMx/max(hc.r,1e-4)):min(hc,vec3(uMx));
   gl_FragColor=vec4(hc*fr*hit*m,hit*m);}`,
-  {tDepth: {value: rtScene.depthTexture}, tCol: {value: rtScene.texture}, uP: {value: new THREE.Matrix4()}, uPI: {value: new THREE.Matrix4()}, uCW: {value: new THREE.Matrix4()}, uTex: {value: new THREE.Vector2()}, uSteps: {value: 28}, uT: {value: 0}});
+  {tDepth: {value: rtScene.depthTexture}, tCol: {value: rtScene.texture}, uP: {value: new THREE.Matrix4()}, uPI: {value: new THREE.Matrix4()}, uCW: {value: new THREE.Matrix4()}, uTex: {value: new THREE.Vector2()}, uSteps: {value: 28}, uT: {value: 0}, uGl: {value: 0}, uMx: {value: 2.2}});
 const COMP = mkPass('uniform sampler2D tS,tV,tA,tR;uniform float uVol,uAO,uSSR;varying vec2 v;void main(){float ao=uAO>0.?texture2D(tA,v).r:1.;vec3 c=texture2D(tS,v).rgb*ao*ao;c+=texture2D(tV,v).rgb*uVol;if(uSSR>0.)c+=texture2D(tR,v).rgb*uSSR;gl_FragColor=vec4(c,1.);}',
   {tS: {value: rtScene.texture}, tV: {value: rtVol2.texture}, tA: {value: rtAO2.texture}, tR: {value: rtSSR.texture}, uVol: {value: 1}, uAO: {value: 1}, uSSR: {value: .85}});
 const LENS = mkPass(`uniform sampler2D tC,tDepth;uniform mat4 uPI;uniform vec2 uC;uniform float uAsp,uE,uK,uR,uFar;varying vec2 v;
@@ -1177,8 +1204,8 @@ const DOWN = mkPass('uniform sampler2D tS;uniform vec2 uPx;varying vec2 v;void m
 const UP = mkPass('uniform sampler2D tS,tL;uniform vec2 uPx;varying vec2 v;void main(){vec3 l=texture2D(tL,v).rgb*4.+(texture2D(tL,v+vec2(uPx.x,0.)).rgb+texture2D(tL,v-vec2(uPx.x,0.)).rgb+texture2D(tL,v+vec2(0.,uPx.y)).rgb+texture2D(tL,v-vec2(0.,uPx.y)).rgb)*2.+texture2D(tL,v+uPx).rgb+texture2D(tL,v-uPx).rgb+texture2D(tL,v+vec2(uPx.x,-uPx.y)).rgb+texture2D(tL,v-vec2(uPx.x,-uPx.y)).rgb;gl_FragColor=vec4(texture2D(tS,v).rgb+l/16.,1.);}', {tS: {value: null}, tL: {value: null}, uPx: {value: new THREE.Vector2()}});
 const STREAK = mkPass('uniform sampler2D tS;uniform vec2 uPx;uniform float uSp;varying vec2 v;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-10;i<=10;i++){float k=exp(-abs(float(i))*.2);c+=texture2D(tS,v+vec2(float(i)*uSp*uPx.x,0.)).rgb*k;w+=k;}gl_FragColor=vec4(c/w,1.);}', {tS: {value: null}, uPx: {value: new THREE.Vector2()}, uSp: {value: 1}});
 const FINAL = new THREE.ShaderMaterial({vertexShader: QVS, depthTest: false, depthWrite: false,
-  uniforms: {tC: {value: rtComp.texture}, tB: {value: null}, tS: {value: rtS2.texture}, uT: {value: 0}, uExp: {value: 1.12}, uBloom: {value: .2}, uStreak: {value: .05}, uR: {value: new THREE.Vector2(1, 1)}},
-  fragmentShader: `uniform sampler2D tC,tB,tS;uniform float uT,uExp,uBloom,uStreak;uniform vec2 uR;varying vec2 v;
+  uniforms: {tC: {value: rtComp.texture}, tB: {value: null}, tS: {value: rtS2.texture}, uT: {value: 0}, uExp: {value: 1.12}, uBloom: {value: .2}, uStreak: {value: .05}, uR: {value: new THREE.Vector2(1, 1)}, uDith: {value: 0}},
+  fragmentShader: `uniform sampler2D tC,tB,tS;uniform float uT,uExp,uBloom,uStreak,uDith;uniform vec2 uR;varying vec2 v;
   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
   void main(){
     vec3 c=texture2D(tC,v).rgb;
@@ -1192,6 +1219,7 @@ const FINAL = new THREE.ShaderMaterial({vertexShader: QVS, depthTest: false, dep
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb+=(h(v*uR+fract(uT*7.3))-.5)*.016;
+    if(uDith>0.){vec2 q=v*uR+fract(uT*3.7)*61.;gl_FragColor.rgb+=(vec3(h(q),h(q+17.3),h(q+41.9))+vec3(h(q+5.1),h(q+29.7),h(q+67.3))-1.)*uDith/255.;}   // triangular, a level either way, each channel its own: the haze has no steps
   }`});
 
 let PR = 1;
@@ -1248,13 +1276,15 @@ function render(t){
   spotU(VK, U.uLP.value, U.uLD.value, U.uLC.value, TUNE.vKey * (VK.userData.air || 1)); U.uCos.value = Math.cos(VK.angle); U.uCosIn.value = Math.cos(VK.angle * (1 - VK.penumbra)); U.uLen.value = VK.userData.len || 97;
   U.uDOn.value = Q.dSteps && moon.castShadow && moon.shadow.map && WORLD === scene ? 1 : 0;
   if (U.uDOn.value) { U.uSMD.value = moon.shadow.map.texture; U.uDSteps.value = Q.dSteps; U.uDD.value.copy(moon.target.position).sub(moon.position).normalize(); U.uDC.value.set(moon.color.r, moon.color.g, moon.color.b).multiplyScalar(moon.intensity); }
-  U.uSM2.value = WORLD === scene && holeL.shadow.map && holeL.shadow.map.texture; spotU(holeL, U.uLP2.value, U.uLD2.value, U.uLC2.value, TUNE.vHole); U.uCos2.value = Math.cos(holeL.angle); U.uCosIn2.value = Math.cos(holeL.angle * (1 - holeL.penumbra)); U.uSteps2.value = U.uSM2.value ? Q.v2 : 0;
+  const L2 = ROOM && WORLD === ROOM.scene ? ROOM.key : holeL;   // the second beam: the daylight over the reading platform, or the lamp on the club's piano
+  U.uSM2.value = !OUT && L2.shadow.map && L2.shadow.map.texture; U.uSMat2.value = L2.shadow.matrix; spotU(L2, U.uLP2.value, U.uLD2.value, U.uLC2.value, TUNE.vHole * (L2.userData.air || 1)); U.uCos2.value = Math.cos(L2.angle); U.uCosIn2.value = Math.cos(L2.angle * (1 - L2.penumbra)); U.uLen2.value = L2.userData.len || 400; U.uSteps2.value = U.uSM2.value ? Q.v2 : 0;
   if (U.uSM.value && !OUT) run(VOL, rtVol);
   BLUR.uniforms.tS.value = rtVol.texture; BLUR.uniforms.uPx.value.set(1 / rtVol.width, 1 / rtVol.height); run(BLUR, rtVol2);
   AO.uniforms.uFd.value = .0045 + .11 * (ROOM && ROOM.vault && WORLD === ROOM.scene ? ROOM.vault.ST.air : 0);   // in the Vault it is for what is near: over the far shelves it blackened the haze and the light cones in front of them
   if (Q.ao && !OUT) { AO.uniforms.uP.value.copy(cam.projectionMatrix); AO.uniforms.uPI.value.copy(cam.projectionMatrixInverse); AO.uniforms.uTex.value.set(2 / rtAO.width, 2 / rtAO.height); run(AO, rtAO);
     BLUR.uniforms.tS.value = rtAO.texture; BLUR.uniforms.uPx.value.set(1 / rtAO.width, 1 / rtAO.height); run(BLUR, rtAO2); }
-  if (Q.ssr && !OUT) { const S = SSR.uniforms; S.uP.value.copy(cam.projectionMatrix); S.uPI.value.copy(cam.projectionMatrixInverse); S.uCW.value.copy(cam.matrixWorld); S.uTex.value.set(2 / rtSSR.width, 2 / rtSSR.height); S.uT.value = t; run(SSR, rtSSR);
+  if (Q.ssr && !OUT) { const S = SSR.uniforms; S.uP.value.copy(cam.projectionMatrix); S.uPI.value.copy(cam.projectionMatrixInverse); S.uCW.value.copy(cam.matrixWorld); S.uTex.value.set(2 / rtSSR.width, 2 / rtSSR.height); S.uT.value = t; const club = ROOM && WORLD === ROOM.scene && !(ROOM.vault && ROOM.vault.ST.inside); S.uGl.value = WORLD === scene || club ? 1 : 0; S.uMx.value = club ? .3 : 2.2;   // the club's lamps are mirrored by its own light (club.js): here they came out as hatched stars
+    run(SSR, rtSSR);
     BLUR.uniforms.tS.value = rtSSR.texture; BLUR.uniforms.uPx.value.set(1 / rtSSR.width, 1 / rtSSR.height); run(BLUR, rtSSR2);
     BLUR.uniforms.tS.value = rtSSR2.texture; BLUR.uniforms.uPx.value.set(2.2 / rtSSR.width, 2.2 / rtSSR.height); run(BLUR, rtSSR); }   // twice: one pass left the dither showing as a hatch on dark floors
   run(COMP, rtComp); if (OUT) [CU.uVol.value, CU.uAO.value, CU.uSSR.value] = keep;
@@ -1267,7 +1297,7 @@ function render(t){
   for (let i = Q.nb - 2; i >= 0; i--) { UP.uniforms.tS.value = bDown[i].texture; UP.uniforms.tL.value = lo.texture; UP.uniforms.uPx.value.set(1 / lo.width, 1 / lo.height); run(UP, bUp[i]); lo = bUp[i]; }
   STREAK.uniforms.tS.value = bDown[2].texture; STREAK.uniforms.uPx.value.set(1 / rtS1.width, 1 / rtS1.height); STREAK.uniforms.uSp.value = 1.5; run(STREAK, rtS1);
   STREAK.uniforms.tS.value = rtS1.texture; STREAK.uniforms.uSp.value = 5; run(STREAK, rtS2);
-  FINAL.uniforms.tB.value = bUp[0].texture; FINAL.uniforms.uT.value = t;
+  FINAL.uniforms.tB.value = bUp[0].texture; FINAL.uniforms.uT.value = t; FINAL.uniforms.uDith.value = WORLD === scene ? 1 : 0;
   quad.material = FINAL; renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
   gpuEnd(); PERF.calls = renderer.info.render.calls; PERF.tris = renderer.info.render.triangles;
 }
@@ -1584,7 +1614,7 @@ function alignFrame(t){
 const P = V3(0, 0, 9); let yaw = 0, pitch = -.03, bob = 0, playing = false, panel = null;
 const EYE = 1.64, keys = {};
 const WALK = [[-1.7, 1.7, -103.7, 15.7], [-4.9, -1.3, -22.95, -21.05], [-11.5, -4.5, -25.5, -18.5]];   // the terminal platform is the slab now: inSlab()
-const BLOCKS = [[-8.65, -7.35, -22.75, -21.25], [-2.85, -2.15, -76.35, -75.65], [2.15, 2.85, -76.35, -75.65]];
+const BLOCKS = [[-8.65, -7.35, -22.75, -21.25]];
 const free = (x, z) => SHORE && WORLD === SHORE.scene ? SHORE.free(x, z) : RIDE.on ? inSlab(x, z) : WORLD !== scene ? inSlab(x, z) || ROOM.free(x, z) : (inSlab(x, z) || WALK.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) && !BLOCKS.some(r => x > r[0] && x < r[1] && z > r[2] && z < r[3])) && !(COW2.visible && Math.hypot(x - COW2.position.x, z - COW2.position.z) < 1.25);
 // line of sight: a slab test against the few solids near the interactive things
 const OCC = [{min: V3(-8.36, 0, -22.36), max: V3(-7.64, 1.0, -21.64)}, {min: V3(-11.8, -1.6, -25.8), max: V3(-4.2, 0, -18.2)}, {min: V3(-2, -1.6, -104), max: V3(2, 0, 16)}];
@@ -1592,11 +1622,11 @@ function rayBox(o, d, b, tmax){ let t0 = 0, t1 = tmax; for (const ax of ['x', 'y
 function los(from, to, self){ if (SHORE && WORLD === SHORE.scene) return true;   // Threshold's occluders share the beach's coordinates
   _v.copy(to).sub(from); const dist = _v.length() - .08; _v.normalize(); return !OCC.some(b => rayBox(from, _v, b, dist)) && !(COW2.visible && self !== COW2 && rayBox(from, _v, {min: _v3.set(COW2.position.x - .5, 0, COW2.position.z - .5), max: V3(COW2.position.x + .5, 1.5, COW2.position.z + .5)}, dist)); }
 const TARGETS = [
-  {pos: V3(-7.98, 1.25, -22), reach: 2.3, label: 'read README.txt', go: () => README(), on: () => WORLD === scene},
+  {pos: V3(-7.98, 1.25, -22), reach: 2.3, label: 'read the note', go: () => README(), on: () => WORLD === scene},
   {pos: V3(), reach: 3.3, self: COW2, label: 'look at the cow', go: () => COWTALK(), on: () => COW2.visible && WORLD === scene, upd(){ this.pos.set(COW2.position.x, 1.1, COW2.position.z); }},
 ];
-TARGETS.push({pos: V3(), reach: 2.1, label: '', go: () => startRide(), on: () => !RIDE.on && slabReady(),
-  upd(){ this.pos.set(SLAB.position.x + PLINTH.x, 1.05, SLAB.position.z + PLINTH.z); this.label = RIDE.where === 'threshold' ? 'touch the slab' : 'return to the threshold'; }});
+TARGETS.push({pos: V3(), reach: 2.1, label: '', go: () => startRide(), on: () => !RIDE.on && RIDE.closing == null && slabReady() && onDock(),
+  upd(){ this.pos.set(SLAB.position.x, 1.05, plinthZ()); this.label = RIDE.where === 'threshold' ? 'touch the slab' : 'return to the threshold'; }});
 let near = null;
 function findTarget(){
   near = null; if (!playing || panel) return; cam.getWorldDirection(_fw); let best = .74;
@@ -1627,9 +1657,9 @@ function closePanel(){ panel = null; $('#panel').classList.remove('on'); if (!to
 function typeOut(el, s){ let i = 0; const f = () => { if (!el.isConnected) return; el.textContent = s.slice(0, ++i); if (i < s.length) setTimeout(f, 70 + Math.random() * 90); }; f(); }
 const closeHint = () => touch ? 'tap to close' : 'e / esc to close';
 let readN = 0;
-function README(){ readN++; openPanel(`<div class="src">readme.txt · secret santa</div><p>hey rakzo,</p><p>merry christmas. I got into your computer and turned it into a building. Sorry about that.</p><p>There are 4 things hidden down here. Each one gives you a number. Get all 4 and you can open the lock on your present.</p><div class="sys">rakzo.exe&nbsp;&nbsp;·&nbsp;&nbsp;file opened ${readN} time${readN > 1 ? 's' : ''}</div><div class="them" id="them"></div><div class="x">${closeHint()}</div>`,
-  () => { if (readN === 1) setTimeout(() => panel && $('#them') && typeOut($('#them'), 'who gave you this file'), 3200); if (!EV.readDone) { EV.readDone = true; STREAM.on = clock; } if (A.ready) blips(STAR_C.x, STAR_C.y, STAR_C.z, 3, .5); }); }
-const COWLINES = ['It is standing in the light, reading README.txt. It does not look up.', 'It has now read it more times than you.', 'moo.', 'It seems to be waiting for the next page.', 'You get the feeling it knows where the other three things are. It is not telling.'];
+function README(){ readN++; openPanel(`<div class="src">note · secret santa</div><p>hey Maksas,</p><p>merry christmas. I got into your computer and turned it into a building. Sorry about that.</p><p>There are 3 things hidden down here. Each one gives you a number. Find all 3 and you can open the lock on your present.</p><div class="sys">unallocated&nbsp;&nbsp;·&nbsp;&nbsp;opened ${readN} time${readN > 1 ? 's' : ''}</div><div class="them" id="them"></div><div class="x">${closeHint()}</div>`,
+  () => { if (readN === 1) setTimeout(() => panel && $('#them') && typeOut($('#them'), 'who left this here'), 3200); if (!EV.readDone) { EV.readDone = true; STREAM.on = clock; } if (A.ready) blips(STAR_C.x, STAR_C.y, STAR_C.z, 3, .5); }); }
+const COWLINES = ['It is standing in the light, reading the note. It does not look up.', 'It has now read it more times than you.', 'moo.', 'It seems to be waiting for the next page.', 'You get the feeling it knows where all three things are. It is not telling.'];
 let cowN = 0;
 function COWTALK(){ const line = COWLINES[Math.min(cowN, COWLINES.length - 1)]; cowN++; openPanel(`<div class="src">cow #1337</div><p>${line}</p><div class="x">${closeHint()}</div>`, () => { if (A.ready && cowN > 2) moo(COW2.position.x, 1.2, COW2.position.z); if (cowN > 1) { COW2.userData.mode = 'look'; COW2.userData.until = .1; } }); }   // first time it ignores you; later it looks; on the third it says so
 
@@ -1678,8 +1708,11 @@ await import('../vendor/addons/loaders/GLTFLoader.js').then(m => new m.GLTFLoade
   SLAB.add(g.scene); }).catch(e => console.warn('slab model:', e));
 // the tunnel inside the portal: lit by its own warm strips, unlit by either world's lights, so it looks the same in both scenes
 const TUN = {x: HERO.x, z0: HERO.z - 2, z1: HERO.z - 30, y0: -10, y1: HERO.y1, hw: HERO.hw};
-const TUN_MAT = new THREE.ShaderMaterial({fog: false, uniforms: {uL: {value: 1}, uX: {value: TUN.x}, uLeak: {value: 0}},
-  vertexShader: 'varying vec3 vW;varying vec3 vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
+// in the Archives the dock lies behind the stage, so there the slab, the tunnel and you stand turned half round about this point: done at the swap, behind shut doors, where nothing shows
+// it. RIDE_PTS, TUN, ROOM_DOCK and setSlab() are in the tunnel's coordinates in either world, and so are the tunnel's shaders (uTurn: from the world to them, and back)
+const TURN = {x: HERO.x - 3.2, z: -1083.4, on: false}, uTurn = {value: new THREE.Matrix4()}, turned = p => { p.x = 2 * TURN.x - p.x; p.z = 2 * TURN.z - p.z; };
+const TUN_MAT = new THREE.ShaderMaterial({fog: false, uniforms: {uTurn, uL: {value: 1}, uX: {value: TUN.x}, uLeak: {value: 0}},
+  vertexShader: 'uniform mat4 uTurn;varying vec3 vW;varying vec3 vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=(uTurn*w).xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader: `uniform float uL,uX,uLeak;varying vec3 vW;varying vec3 vN;
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   void main(){vec3 p=vW-vec3(uX,0.,0.);float side=1.-abs(vN.y);
@@ -1698,8 +1731,8 @@ const tunMesh = (w, h, x, y, z, rx, ry) => { const m = new THREE.Mesh(new THREE.
   for (const s of [-1, 1]) for (const y of [-.5, TUN.y1 - .5]) { const m = new THREE.Mesh(UNIT.box, warmLine); m.scale.set(.12, .12, L); m.position.set(TUN.x + s * (TUN.hw - .07), y, zc); TUNNEL.add(m); } }
 // doors: at the Threshold end two heavy leaves sliding into the walls, at the hall's end the gate (music/gate.js). the tunnel side is dark ribbed metal grazed by the strips, unlit like the
 // tunnel so the swap stays invisible
-const DOOR_MAT = new THREE.ShaderMaterial({fog: false, uniforms: {uX: {value: TUN.x}},
-  vertexShader: 'varying vec3 vW;varying vec3 vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
+const DOOR_MAT = new THREE.ShaderMaterial({fog: false, uniforms: {uTurn, uX: {value: TUN.x}},
+  vertexShader: 'uniform mat4 uTurn;varying vec3 vW;varying vec3 vN;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vW=(uTurn*w).xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader: `uniform float uX;varying vec3 vW;varying vec3 vN;
   float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   void main(){vec3 p=vW-vec3(uX,0.,0.);float side=1.-abs(vN.y);
@@ -1730,7 +1763,7 @@ const DOORS = [(() => { const z = TUN.z0 - 1.2, out = 1, leaves = [-1, 1].map(s 
         const inner = slide + (fing ? -DFING : DFING) - .01, outer = TUN.hw + .2 + DTRAVEL * p, w = outer - inner;
         m.setMatrixAt(i, _dm.compose(_dp.set(s * (inner + w / 2), TUN.y0 + DBH * (i + .5), out * seat), _dq, _ds.set(w, DBH - .004, 1.2)));
         edges.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), _dm.compose(_dp.set(s * inner, TUN.y0 + DBH * (i + .5), out * seat), _dq, _ds.set(.035, DBH - .06, 1.23))); }
-      m.instanceMatrix.needsUpdate = true; } edges.instanceMatrix.needsUpdate = true; } }; })(), buildGate({THREE, x: TUN.x, z: TUN.z1 + 1.2, uTime: SHARED.uTime, uPx: SHAFT_DUST.material.uniforms.uPx, still: RM})];   // the hall's side: music/gate.js
+      m.instanceMatrix.needsUpdate = true; } edges.instanceMatrix.needsUpdate = true; } }; })(), buildGate({THREE, x: TUN.x, z: TUN.z1 + 1.2, uTurn, uTime: SHARED.uTime, uPx: SHAFT_DUST.material.uniforms.uPx, still: RM})];   // the hall's side: music/gate.js
 DOORS[0].set(1); TUNNEL.add(DOORS[1].group); TUN_MAT.uniforms.uLeak = DOORS[1].U.uLeak;
 // from the causeway the tunnel is hidden (its draws are not worth a speck); in its place the portal holds a faint warm ember, unfogged,
 // the one warm light in the distance: the thing to recognise from the bridge
@@ -1763,41 +1796,46 @@ function ringFrame(t, dt){
   const w = sstep(.12, .62, u); scene.fog.color.copy(FOG_BASE).lerp(FOG_WARM, w); SHARED.uWarm.value = 1.25 * w;
 }
 const RIDE_RING = (() => { let u = 0; while (rideF(u) < RING_F) u += .002; return u; })();   // when, on the ride, the slab is in the ring
-const slabReady = () => !!ALIGN.done && !!ROOM && ROOM.loaded;
+const slabReady = () => (!!ALIGN.done || ALIGN.on && ALIGN.e > 18) && !!ROOM && ROOM.loaded;   // not only when the alignment is over (owner, 2026-12-23: "access the transportation faster"): from 18 s on every gate has risen before the slab gets to it
 function startRide(){
   if (RIDE.on || !slabReady()) return;
   Object.assign(RIDE, {on: true, dir: RIDE.where === 'threshold' ? 1 : -1, t: 0, phase: 'wake', swapped: false}); RIDE.log.push(['start', RIDE.dir, +clock.toFixed(1)]);
-  if (A.ready) { blips(SLAB.position.x, 1.5, SLAB.position.z + PLINTH.z, 4, .6); swish(SLAB.position.x, -2, SLAB.position.z, 4); }
+  if (A.ready) { blips(SLAB.position.x, 1.5, plinthZ(), 4, .6); swish(SLAB.position.x, -2, SLAB.position.z, 4); }
   if (A.ready) rideHum(true);
   if (RIDE.dir > 0) CRASH.start();
 }
 const _sp = V3(), _sd = V3();
-function setSlab(x, y, z){ _sd.set(x - SLAB.position.x, y - SLAB.position.y, z - SLAB.position.z); SLAB.position.set(x, y, z); SHARED.uSlab.value.copy(SLAB.position); if (RIDE.on) { P.x += _sd.x; P.z += _sd.z; } }
+function setSlab(x, y, z){ if (TURN.on) { x = 2 * TURN.x - x; z = 2 * TURN.z - z; } _sd.set(x - SLAB.position.x, y - SLAB.position.y, z - SLAB.position.z); SLAB.position.set(x, y, z); SHARED.uSlab.value.copy(SLAB.position); if (RIDE.on) { P.x += _sd.x; P.z += _sd.z; } }
 function swapWorld(to){
+  if ((to === 'room') !== TURN.on) { TURN.on = !TURN.on; const a = TURN.on ? 1 : 0; turned(P); turned(SLAB.position); yaw += Math.PI; SLAB.rotation.y = TUNNEL.rotation.y = a * Math.PI; TUNNEL.position.set(2 * a * TURN.x, 0, 2 * a * TURN.z); TUNNEL.updateMatrix(); uTurn.value.copy(TUNNEL.matrix); }
   WORLD = to === 'room' ? ROOM.scene : scene; WORLD.add(SLAB, TUNNEL); VK = to === 'room' ? ROOM.vol : key; shadowDirty = 2; RIDE.swapped = true;
   RIDE.log.push(['swap', to, +clock.toFixed(1), DOORS[0].k, DOORS[1].k]);   // both pairs shut, or the swap would show
   if (to === 'room') ROOM.enter(); else ROOM.leave();
   if (A.ready) A.master.gain.setTargetAtTime(to === 'room' ? 0 : .8, AC.currentTime, to === 'room' ? 1.5 : 3);
 }
+// at the dock, the gate shut: where the review shortcuts begin
+function toDock(){ RIDE.on = false; RIDE.where = 'room'; RIDE.u = 1; RIDE.closing = null; setSlab(TUN.x, 0, ROOM_DOCK.z); DOORS[1].set(0); P.set(SLAB.position.x - 1.2, 0, SLAB.position.z + 1.4); yaw = Math.PI; pitch = 0; }
+// the slab is there to be stood on: everywhere but in the Vault, which is where the Archives' dock is
+const onDock = () => WORLD === scene || RIDE.on || (!!ROOM && WORLD === ROOM.scene && ROOM.R.back), plinthZ = () => SLAB.position.z + (TURN.on ? -PLINTH.z : PLINTH.z);
 function rideFrame(dt){
-  TUNNEL.visible = WORLD !== scene || SLAB.position.z < -640; EMBER.visible = !TUNNEL.visible;   // from the causeway it is a speck: not worth its draws
+  const there = WORLD === scene || RIDE.on || ROOM.R.dock; SLAB.visible = there; TUNNEL.visible = there && (WORLD !== scene || SLAB.position.z < -640); EMBER.visible = !TUNNEL.visible;   // from the causeway it is a speck: not worth its draws
+  if (RIDE.closing != null) { const k = clock - RIDE.closing; DOORS[1].set(1 - sstep(.3, 5.8, k)); if (k > 5.8) RIDE.closing = null; }   // the gate shuts behind you
   const ready = slabReady(), lit = RIDE.on ? 1 : ready ? .55 + .45 * Math.sin(clock * 1.3) : .06;
-  if (ready && !RIDE.woke) { RIDE.woke = clock; if (A.ready) blips(SLAB.position.x, 1.5, SLAB.position.z + PLINTH.z, 5, .7); }   // the plinth wakes once the alignment is over
+  if (ready && !RIDE.woke) { RIDE.woke = clock; if (A.ready) blips(SLAB.position.x, 1.5, plinthZ(), 5, .7); }   // the plinth wakes once the alignment is over
   plinthGlow.color.setRGB(.5, 1.3, 1.8).multiplyScalar(lit); plinthGlow.opacity = .35 + .65 * Math.min(1, lit);
-  if (RIDE.closing != null) { const k = clock - RIDE.closing; DOORS[1].set(1 - sstep(.3, 5.8, k)); if (k > 5.8) RIDE.closing = null; }   // docked: the way in closes into a wall
   if (!RIDE.on) { slabGlow.color.setRGB(.12, .22, .3).multiplyScalar(ready ? 1 : .4); for (const m of SLAB_WARM) m.emissive.setRGB(0, 0, 0); return; }
   RIDE.t += dt * RIDE.sc; const t = RIDE.t, out = RIDE.dir > 0;
   slabGlow.color.setRGB(.6, 1.6, 2.2).multiplyScalar(.4 + .6 * sstep(0, 1.5, t));
-  const inTunnel = SLAB.position.z < TUN.z0 + 4;
-  for (const m of SLAB_WARM) m.emissive.setRGB(.035, .02, .01).multiplyScalar(inTunnel && SLAB.position.z > TUN.z1 - 2 ? 1 + 1.2 * DOORS[1].U.uLeak.value : 0);   // warm only between the doors
+  const sz = TURN.on ? 2 * TURN.z - SLAB.position.z : SLAB.position.z, inTunnel = sz < TUN.z0 + 4;
+  for (const m of SLAB_WARM) m.emissive.setRGB(.035, .02, .01).multiplyScalar(inTunnel && sz > TUN.z1 - 2 ? 1 + 1.2 * DOORS[1].U.uLeak.value : 0);   // warm only between the doors
   if (out) {
     if (RIDE.phase === 'wake' && t > 1) RIDE.phase = 'travel';
     if (RIDE.phase === 'travel') { const u = RIDE.u = clamp((t - 1) / RIDE_T, 0, 1); RIDE_CURVE.getPointAt(rideF(u), _sp); setSlab(_sp.x, _sp.y, _sp.z);
       DOORS[0].set(1 - sstep(RIDE_T - 1.5, RIDE_T + 3.5, t - 1)); if (t - 1 > RIDE_T + 3.7) { RIDE.phase = 'sealed'; RIDE.ts = t; } }
     if (RIDE.phase === 'sealed') { RIDE.moonK = 1 - sstep(0, 1, t - RIDE.ts); if (RIDE.moonK <= 0 && ROOM.loaded) { swapWorld('room'); RIDE.phase = 'reveal'; RIDE.ts = t; } }
-    if (RIDE.phase === 'reveal') { const k = t - RIDE.ts; DOORS[1].set(clamp(k / GATE_T, 0, 1)); const m = ease(clamp((k - 2) / 11, 0, 1));   // the doors open, the slab glides in, they seal behind it: a wall
+    if (RIDE.phase === 'reveal') { const k = t - RIDE.ts; DOORS[1].set(clamp(k / GATE_T, 0, 1)); const m = ease(clamp((k - 2) / 11, 0, 1));   // the gate opens on the back of the stage, and the slab goes in to its dock there
       setSlab(TUN.x, 0, RIDE_PTS[RIDE_PTS.length - 1][2] + (ROOM_DOCK.z - RIDE_PTS[RIDE_PTS.length - 1][2]) * m);
-      if (k > 13.2 && RIDE.on) { RIDE.on = false; RIDE.where = 'room'; RIDE.log.push(['docked', 'room', +clock.toFixed(1)]); rideHum(false); RIDE.closing = clock; } }
+      if (k > 13.2) { RIDE.on = false; RIDE.where = 'room'; RIDE.closing = clock; RIDE.log.push(['docked', 'room', +clock.toFixed(1)]); rideHum(false); } }
   } else {
     if (RIDE.phase === 'wake' && t > 1.2) { RIDE.phase = 'inward'; RIDE.ts = t; }
     if (RIDE.phase === 'inward') { const k = t - RIDE.ts, m = ease(clamp((k - 1.8) / 10, 0, 1));
@@ -1816,7 +1854,8 @@ const score = createScore({audio: () => A.ready ? {AC} : null, synth: () => MUSI
 let landed = !qs.get('at');   // ?at=: no song before you stand where it takes you
 function scoreFrame(){ const V = ROOM && ROOM.vault; if (!playing || !landed) return;
   score.tick({area: WORLD === scene ? 'threshold' : SHORE && WORLD === SHORE.scene ? 'shore' : V && V.ST.inside ? 'vault' : 'room', ride: RIDE.on ? RIDE.dir : 0, shut: RIDE.on && RIDE.phase === 'sealed',
-    lamps: !!V && V.ST.lit > 0, white: V ? V.ST.light : 0, solved: !!TASK && TASK.ST.solved}); }
+    lamps: !!V && V.ST.titled, white: V ? V.ST.light : 0, solved: !!TASK && TASK.ST.solved, beach: SHORE && SHORE.song,
+    club: ROOM && ROOM.CLUB.song, show: !!ROOM && ROOM.R.at !== null, reading: !!panel, fixed: EV.riff != null && (!panel || !MUSIC.puzzle.state.play)}); }   // fixed: and the riff has been heard right, or the score is closed
 function rideHum(on){
   if (!A.ready) return; const t = AC.currentTime;
   if (on && !A.rideHum) { const g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; f.connect(g); g.connect(A.out); g.connect(A.wet);
@@ -1824,14 +1863,24 @@ function rideHum(on){
     g.gain.setTargetAtTime(.07, t, 2.5); A.rideHum = g; }
   else if (!on && A.rideHum) { A.rideHum.gain.setTargetAtTime(0, t, 1.5); const g = A.rideHum; A.rideHum = null; setTimeout(() => g.disconnect(), 8000); }
 }
-const inSlab = (x, z) => Math.abs(x - SLAB.position.x) <= 4.2 && Math.abs(z - SLAB.position.z) <= 4.2 &&
-  !(Math.abs(x - SLAB.position.x - PLINTH.x) < .63 && Math.abs(z - SLAB.position.z - PLINTH.z) < .52);
+const inSlab = (x, z) => onDock() && Math.abs(x - SLAB.position.x) <= 4.2 && Math.abs(z - SLAB.position.z) <= 4.2 &&
+  !(Math.abs(x - SLAB.position.x) < .63 && Math.abs(z - plinthZ()) < .52);
 // PROGRAMS ARE COMPILED A FEW AT A TIME (owner, 2026-12-22: the game lagged on entering). all at once they took every core, and a first visit stood still for ten seconds. a
 // browser that compiles beside the game (Chrome, Edge) does it while you walk, on a quarter of the cores. one that cannot (Firefox: it stops for each, and keeps none
 // for the next visit) does it before you go in, and the gate counts
 const PAR = renderer.extensions.has('KHR_parallel_shader_compile'), PROGS = renderer.info.programs, PEND = PAR ? Math.max(1, navigator.hardwareConcurrency >> 2) - 1 : 0, GATE = $('#go'), GO = GATE.innerHTML;
-let held = !PAR;
-const count = () => { if (held) GATE.innerHTML = `<b>${Math.min(99, PROGS.length / 1.7 | 0)}%</b> this browser builds every room before you go in.<br>chrome or edge start at once.`; };   // 170 programs in all
+let held = !PAR, FV = null, filmed = RM;   // FV: the film's video while it is up. filmed: it has had its turn, or there is to be none
+const count = () => { const n = Math.min(99, PROGS.length / 1.7 | 0) + '%'; if (held) GATE.innerHTML = FV ? n : `${filmed ? '' : '<b>click</b> to begin.<br>'}this browser builds every room before you go in: <b>${n}</b><br>chrome or edge start at once.`; };   // 170 programs in all
+// that wait is a film (owner, 2026-12-22): a myth told like a trailer, the ring that went out of tune. a video, because it plays on while the page stands still for each program; its lines are css
+// animations for the same reason. how it was made: docs/film. [from, for how long, the line], in seconds; the last is the title, on the note that is right this time, and it stays
+const LINES = [[4.4, 7, 'before there were rooms, there was a ring.'], [13.4, 8.6, 'six strings ran through it, and everything was in tune.'], [23.7, 6.4, 'then somebody played one wrong note.'], [34.6, 7, 'it came down for a hundred years.'], [44.4, 8, 'one string never stopped ringing.'], [54.6, 7.4, 'it has been calling for somebody who can hear it.'], [70.9, 2.4, 'UNALLOCATED']];
+function film(){
+  const el = document.createElement('div'), v = FV = document.createElement('video'), off = () => { if (FV !== v) return; FV = null; el.remove(); count(); }; filmed = true; el.id = 'film';
+  LINES.forEach(([a, d, text], i) => { const p = document.createElement('p'); p.textContent = text; if (i === LINES.length - 1) p.className = 'title'; p.style.cssText = `--a:${a}s;--d:${d}s`; el.append(p); }); el.prepend(v); $('#gate').prepend(el); count();
+  v.onplaying = () => { el.classList.add('on'); $('#black').style.opacity = 0; }; v.onwaiting = () => el.classList.remove('on');
+  v.ontimeupdate = () => { if (v.duration - v.currentTime < 4) sound(); };   // the film's bed fades into the game's own
+  v.onerror = off; v.playsInline = true; v.src = '../assets/film/ring.webm'; v.play().catch(off);
+}
 async function compile(world, roots = [world], on = () => {}, off = () => {}){ const L = []; roots.forEach(g => g.traverse(o => o.material && L.push(o)));
   for (const o of L) { const n = PROGS.length; on(); renderer.setRenderTarget(rtScene); renderer.compile({traverse: f => f(o), traverseVisible(){}}, cam, world); renderer.setRenderTarget(null); off();
     if (PROGS.length === n) continue;
@@ -1840,17 +1889,18 @@ async function compile(world, roots = [world], on = () => {}, off = () => {}){ c
 
 // the Music Room builds in the background; the slab wakes only once it has (slabReady). its programs are compiled as soon as it exists,
 // with the slab and the tunnel inside it, so the swap does not compile anything
-const MUSIC = {};
-import('./music/room.js').then(m => m.buildRoom({THREE, archMat, instGeo, env: scene.environment, hemiArgs: [hemi.color, hemi.groundColor, hemi.intensity], HX: HERO.x, DOCK: ROOM_DOCK,
-    onLore: () => MUSIC.lore && MUSIC.lore.show(), onPlaque: () => MUSIC.lore && MUSIC.lore.show(true), onPuzzle: () => MUSIC.puzzle && MUSIC.puzzle.open(), audio: () => A.ready ? {AC, out: A.out} : null, puzzleGlow: () => MUSIC.puzzle ? MUSIC.puzzle.glow() : .05}))
+const MUSIC = {}, AWAY = V3(HERO.x, 0, -900);   // AWAY: where you are for the Vault while you are at the dock, which is in the same place
+import('./music/room.js').then(m => m.buildRoom({THREE, archMat, instGeo, env: scene.environment, hemiArgs: [hemi.color, hemi.groundColor, hemi.intensity], HX: HERO.x, DOCK: ROOM_DOCK, TURN,
+    onLore: () => MUSIC.lore && MUSIC.lore.show(), onPlaque: () => MUSIC.lore && MUSIC.lore.show(true), onPuzzle: () => MUSIC.puzzle && MUSIC.puzzle.open(), audio: () => A.ready ? {AC, out: A.out} : null, puzzleGlow: () => MUSIC.puzzle ? MUSIC.puzzle.glow() : .05,
+    player: () => P, quiet: () => !score.songs.outsider.on, fixed: () => EV.riff != null, theme: () => { const s = score.songs.mia; return s.on && s.state !== 'missing' ? s.el[0].el.currentTime : null; }}))
   .then(r => { for (const T of r.targets) { const on = T.on; T.on = () => WORLD === r.scene && on(); TARGETS.push(T); }
-    // the Vault, behind the guitar: built into the room's scene before it compiles (its desk lamp is one more light for every program)
-    return import('./vault/vault.js').then(v => v.buildVault({THREE, room: r, HX: HERO.x, player: () => P, riffSolved: () => EV.riff != null, openPanel: (h, f) => openPanel(h, f), closeHint, say, onClose: f => panelClose = f, title: vaultTitle, number: numberTitle, shadows: () => { shadowDirty = 2; }})
+    // the Vault, past the club's stairs: built into the room's scene before it compiles (its desk lamp is one more light for every program)
+    return import('./vault/vault.js').then(v => v.buildVault({THREE, room: r, HX: HERO.x, player: () => r.R.back ? AWAY : P, riffSolved: () => EV.riff != null, openPanel: (h, f) => openPanel(h, f), closeHint, say, onClose: f => panelClose = f, title: vaultTitle, number: numberTitle, shadows: () => { shadowDirty = 2; }})
       .then(V => { for (const T of V.targets) { const on = T.on; T.on = () => WORLD === r.scene && on(); TARGETS.push(T); }
-        const f0 = r.free, y0 = r.floorY; r.free = (x, z) => f0(x, z) || V.free(x, z); r.floorY = (x, z) => V.inside(x, z) ? V.floorY() : y0(x, z);
+        const f0 = r.free, y0 = r.floorY; r.free = (x, z) => f0(x, z) || (!r.R.back && V.free(x, z)); r.floorY = (x, z) => !r.R.back && V.inside(x, z) ? V.floorY() : y0(x, z);
         const st = document.createElement('style'); st.textContent = v.VAULT_CSS; document.head.appendChild(st); r.vault = V; }))
       .catch(e => console.error('vault:', e)).then(() => r); })
-  .then(r => import('./shore/shore.js').then(async m => { SHORE = await m.buildShore({THREE, renderer, audio: () => A.ready ? {AC, out: A.out} : null}); }).then(loadTask).catch(e => console.error('shore:', e)).then(() => r))
+  .then(r => import('./shore/shore.js').then(async m => { SHORE = await m.buildShore({THREE, renderer, low: () => tierName === 'low', audio: () => A.ready ? {AC, out: A.out} : null}); }).then(loadTask).catch(e => console.error('shore:', e)).then(() => r))
   .then(async r => { const vg = r.vault && r.vault.group;   // the Vault's too, not when its door opens
     await compile(r.scene, [r.scene, SLAB, TUNNEL], () => { if (vg) vg.visible = true; r.scene.add(SLAB, TUNNEL); }, () => { if (vg) vg.visible = false; scene.add(SLAB, TUNNEL); });
     if (SHORE) await compile(SHORE.scene);
@@ -1858,21 +1908,20 @@ import('./music/room.js').then(m => m.buildRoom({THREE, archMat, instGeo, env: s
   .then(([P2, M2, L2]) => { const st = document.createElement('style'); st.textContent = P2.RIFF_CSS + L2.LORE_CSS; document.head.appendChild(st);
     const audio = () => A.ready ? {AC, out: A.out} : null;
     MUSIC.music = M2.createMusic(audio); MUSIC.lore = L2.createLore({touch});
-    MUSIC.puzzle = P2.createPuzzle({audio, sheet: ROOM.puzzleTex, hush: score.hush, onSolved: () => { EV.riff = clock; score.hush(); },
+    MUSIC.puzzle = P2.createPuzzle({audio, sheet: ROOM.puzzleTex, hush: () => score.hush(ROOM.CLUB.song.hush), onSolved: () => { EV.riff = clock; score.hush(ROOM.CLUB.song.hush); },
       openPanel: (html, onOpen) => { openPanel(html, onOpen); panelClose = () => MUSIC.puzzle.close(); }, closePanel: () => closePanel()}); MUSIC.config = P2.RIFF_CONFIG; })
-  .catch(e => console.error('music room:', e)).then(() => { held = false; GATE.innerHTML = GO; });
+  .catch(e => console.error('music room:', e)).then(() => { held = false; GATE.innerHTML = FV ? '<b>click</b> to enter' : GO; });
 function musicFrame(dt){
   if (!MUSIC.music) return;
   if (WORLD === ROOM.scene && !(RIDE.on && RIDE.dir < 0) && ROOM.R.k > 5.5 && EV.riff == null && ROOM.R.visits === 1 && !MUSIC.titled) roomTitle();
-  if (MUSIC.music.on) MUSIC.music.tick();
-  if (EV.riff != null && !panel && !MUSIC.told) { MUSIC.told = true; MUSIC.lore.hide(); if (MUSIC.config.reward != null) { ROOM.SEVEN.start(P.x, P.z, P.y + EYE); MUSIC.tell = MUSIC.config.reward; } }   // once the score is closed: it runs out over the nave's floor
+  if (EV.riff != null && !panel && !MUSIC.told) { MUSIC.told = true; MUSIC.lore.hide(); if (MUSIC.config.reward != null) { ROOM.SEVEN.start(P.x, P.z, P.y + EYE); MUSIC.tell = MUSIC.config.reward; } }   // once the score is closed: the projector over the dance floor comes on
   const sv = ROOM.SEVEN.S.t; if (sv !== null && sv < 4.4) { const L = ROOM.SEVEN.look(), k = (1 - Math.exp(-dt * 1.7)) * sstep(0, .8, sv); yaw += Math.atan2(Math.sin(L.yaw - yaw), Math.cos(L.yaw - yaw)) * k; pitch += (L.pitch - pitch) * k; }   // and your eyes go with it
   if (MUSIC.tell != null && sv > 3.6) { numberTitle('the first number', MUSIC.tell); MUSIC.tell = null; }
 }
 
 // the room's name, once, as its lights come up (owner review 2): the location label, centred and larger
 function roomTitle(){ MUSIC.titled = true; const l = $('#label'); l.style.transition = 'none'; l.style.opacity = 0; l.className = 'title';
-  l.innerHTML = '<span>sector 01</span><b>the sacred music archives</b>'; void l.offsetWidth; l.style.transition = '';
+  l.innerHTML = '<span>sector 01</span><b>the unvisited club</b>'; void l.offsetWidth; l.style.transition = '';
   l.style.opacity = 1; setTimeout(() => l.style.opacity = 0, 7500); }
 // each task gives one number of the lock (owner, 2026-12-21: 7, 0, and on the beach, in the stars, 4). its own element, so the short lines keep coming
 function numberTitle(which, n){ const l = $('#number'); l.innerHTML = `<span>${which}</span><b>${n}</b>`; l.style.opacity = 1; clearTimeout(numberTitle.t); numberTitle.t = setTimeout(() => l.style.opacity = 0, 8000); }
@@ -1881,7 +1930,7 @@ function say(text){ const l = $('#label'); l.className = ''; l.style.transition 
   l.style.opacity = 1; clearTimeout(say.t); say.t = setTimeout(() => l.style.opacity = 0, 6000); }
 function areaTitle(sector, name){ const l = $('#label'); clearTimeout(say.t); l.style.transition = 'none'; l.style.opacity = 0; l.className = 'title';
   l.innerHTML = `<span>${sector}</span><b>${name}</b>`; void l.offsetWidth; l.style.transition = ''; l.style.opacity = 1; setTimeout(() => l.style.opacity = 0, 7500); }
-function vaultTitle(){ areaTitle('sector 02', 'the vault'); }
+function vaultTitle(){ areaTitle('sector 02', 'deep archive'); }
 // THE SHORE (owner brief 2026-12-18): walk into the tunnel's light and it whites out; at full white you are on the shore, and the white
 // clears slowly from the sea. the room's music goes as the light comes
 const WHITE = {k: 0, at: null};
@@ -1889,7 +1938,8 @@ const WHITE = {k: 0, at: null};
 let TASK = null;
 function loadTask(){ const q = +qs.get('task'), n = q >= 1 && q <= 3 ? q | 0 : 0;
   return import('./shore/tasks.js').then(m => { TASK = m.buildTask(n, {THREE, SHORE, audio: () => A.ready ? {AC, out: A.out} : null,
-    ui: {openPanel, closePanel: () => panel && closePanel(), onClose: f => panelClose = f, closeHint, say, duck: (k, sec) => score.duck(k, sec), face: (y, p, k) => { yaw += Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)) * k; pitch += (p - pitch) * k; }}});
+    ui: {openPanel, closePanel: () => panel && closePanel(), onClose: f => panelClose = f, closeHint, say, duck: (k, sec) => score.duck(k, sec), face: (y, p, k) => { if (!panel && (keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright || tmove.x || tmove.y)) return;   // walking: your eyes are your own
+      yaw += Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)) * k; pitch += (p - pitch) * k; }}});
     for (const T of TASK.targets) { const on = T.on; T.on = () => WORLD === SHORE.scene && on(); TARGETS.push(T); } }); }
 function enterShore(){
   if (!SHORE || WORLD === SHORE.scene) return;
@@ -1897,21 +1947,21 @@ function enterShore(){
   renderer.toneMapping = THREE.ACESFilmicToneMapping; FINAL.uniforms.uExp.value = .8; FINAL.needsUpdate = true;   // the burning sky keeps its colour under ACES (AgX bleached it); recompiles once, under the white
   SHORE.enter(); WHITE.at = clock; setTimeout(() => areaTitle('sector 03', 'the beach of truth'), 4500);   // named by the owner, 2026-12-18
 }
-function shoreFrame(t, dt){
+function shoreFrame(t, dt, real){
   const V = ROOM && ROOM.vault; let w = 0;
-  if (SHORE && WORLD === SHORE.scene) { SHORE.update(t, dt); if (TASK) TASK.update(t, dt); w = WHITE.at == null ? 0 : 1 - sstep(1.5, 7, t - WHITE.at); }
+  if (SHORE && WORLD === SHORE.scene) { SHORE.update(t, dt, real); if (TASK) TASK.update(t, dt); w = WHITE.at == null ? 0 : 1 - sstep(1.5, 7, t - WHITE.at); }
   else if (V && WORLD === ROOM.scene) { w = V.ST.light; if (w >= 1) { enterShore(); w = 1; } }
   if (w !== WHITE.k) { WHITE.k = w; $('#white').style.opacity = w; }
 }
 // review shortcut (owner, 2026-12-17): ?at=room | vault | archive skips the walk and the ride. nothing else changes: without it the game is as before
-//   room: the Music Room, lights up · vault: the riff fixed, the door open, standing in the office · archive: the case read, the archive already lit
+//   room: the Music Archives, on the slab at its dock behind the stage, the club lit and nobody there yet · vault: the riff fixed, the door open, standing in the office · archive: the case read, the archive already lit
 //   tunnel: the board full, standing at the open far door · shore: on the beach, just arrived (owner, 2026-12-18)
 const AT = new URLSearchParams(location.search).get('at');
 async function jumpTo(at){
   const t0 = performance.now(); while (!(ROOM && MUSIC.puzzle && (at === 'room' || ROOM.vault))) { if (performance.now() - t0 > 30000) return console.error('?at: the room did not load'); await new Promise(r => setTimeout(r, 150)); }
   window.__slice.toRoom(); ROOM.R.sc = 6;
   if (at === 'room') return;
-  ROOM.R.lore = true; MUSIC.titled = MUSIC.told = true;   // the room's lore card and title are for the room, not for over the Vault
+  ROOM.R.back = false; ROOM.R.lore = true; MUSIC.titled = MUSIC.told = true;   // the room's lore card and title are for the room, not for over the Vault
   const V = ROOM.vault; MUSIC.puzzle.test.commitAt('master_of_puppets.tab', 16, 5, '6'); V.ST.solvedAt = clock - 20;   // fixed, and the door already open
   P.set(V.DESK.x, .6, -1111.5); yaw = 0; pitch = -.08;
   if (at !== 'vault') Object.assign(V.ST, {read: 1, revealAt: clock - 10, titled: true});
@@ -1919,9 +1969,11 @@ async function jumpTo(at){
     P.set(V.DESK.x, .6, V.ZE + 6); }
   if (at === 'shore') { while (!SHORE) await new Promise(r => setTimeout(r, 150)); enterShore(); WHITE.at = clock - 7; }
 }
+const sound = () => { if (!AC) try { audioStart(); } catch (_) {} };
 function startGame(){
+  if (held && !filmed) return film();
   if (playing || held) return;
-  try { audioStart(); } catch (_) {}
+  sound(); if (FV) { const v = FV, k = setInterval(() => { if (v.volume > .05) v.volume -= .05; else { v.pause(); clearInterval(k); } }, 55); }
   score.open(); playing = true; $('#gate').style.opacity = 0; setTimeout(() => $('#gate').remove(), 1300);
   requestAnimationFrame(() => $('#black').style.opacity = 0);
   $('#keys').innerHTML = touch ? 'left thumb · move<br>right thumb · look<br>tap · interact' : 'wasd · mouse · shift<br>e · interact';
@@ -2000,7 +2052,7 @@ function frame(now){
   updPulses(dt); PACK.update(); updGlyph(dt);
   moon.intensity = MOON_I * (1 + .07 * Math.sin(t * .011)) * RIDE.moonK;   // 0 only while the tunnel is sealed
   if (ROOM && WORLD === ROOM.scene) { ROOM.update(t, dt); if (ROOM.vault) ROOM.vault.update(t, dt); }
-  shoreFrame(t, dt);
+  shoreFrame(t, dt, Math.min(rawDt, 1));   // at most one: after a hidden tab the song has stood still too
   musicFrame(dt);
   scoreFrame();
   holeL.intensity = HOLE_I * 1.5 * (.75 + .25 * Math.sin(t * .017 + 1)) * (1 + 1.4 * pulseAt(-38, 24, -86));
@@ -2027,7 +2079,7 @@ function frame(now){
 }
 renderer.setAnimationLoop(frame);
 
-window.__slice = {GATES, RIDE, startRide, DOORS, SLAB, TUNNEL, MUSIC, inSlab, setSlab, swapWorld, get A(){ return A; }, get AC(){ return AC; }, toRoom(){ RIDE.u = 1; setSlab(TUN.x, 0, ROOM_DOCK.z); DOORS[0].set(0); DOORS[1].set(0); RIDE.moonK = 0; RIDE.where = 'room'; swapWorld('room'); P.set(TUN.x, 0, ROOM_DOCK.z - 2); yaw = 0; },   // debug: skip the ride
+window.__slice = {GATES, RIDE, startRide, DOORS, SLAB, TUNNEL, MUSIC, inSlab, setSlab, swapWorld, get A(){ return A; }, get AC(){ return AC; }, toRoom(){ DOORS[0].set(0); RIDE.moonK = 0; swapWorld('room'); toDock(); },   // debug: skip the ride
   step(sec, fps = 60){ const n = Math.round(sec * fps); for (let i = 0; i < n; i++) frame(last + 1000 / fps); last = performance.now(); },   // test hook: advance in fixed frames, whatever rAF is doing
   get ROOM(){ return ROOM; }, get VAULT(){ return ROOM && ROOM.vault; }, get SHORE(){ return SHORE; }, get TASK(){ return TASK; }, enterShore, WHITE, get WORLD(){ return WORLD; }, PULSES, emitPulse, pulseAt, PACK, GLYPH, holeL, SHARED, FACADE, P, cam, scene, B, CHUNKS, MAT, SEAM, RING, LATTICE, ANAM, COW, COW2, key, moon, hemi, red, cyanL, VOL, FINAL, COMP, SSR, BRIGHT, TUNE, CRASH, renderer, EV, startMajor, ripple, micro, stats, applyTier, free, findTarget,
   get clock(){ return clock; }, skip(sec){ clock += sec; }, get near(){ return near; }, get panel(){ return panel; }, get major(){ return major; }, get yaw(){ return yaw; }, set yaw(v){ yaw = v; }, set pitch(v){ pitch = v; }, start: startGame,
@@ -2044,7 +2096,7 @@ if (qs.has('selftest')) {
   const hold = async (k, ms) => { keys[k] = true; await wait(ms); keys[k] = false; };
   const until = async (f, ms) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await wait(100); return f(); };
   (async () => {
-    await wait(1200); for (let i = 0; i < 600 && (frames < 30 || !SHORE); i++) await wait(100); await wait(6000); startGame(); await wait(1500);   // once it draws and every area has loaded: the walks below are timed, and loading stalls cut them short
+    await wait(1200); for (let i = 0; i < 1800 && (frames < 30 || !MUSIC.puzzle); i++) await wait(100); await wait(6000); startGame(); await wait(1500);   // once it draws and every area has loaded: the walks below are timed, and loading stalls cut them short
     log(!!renderer.capabilities.isWebGL2, 'WebGL2 ' + (renderer.capabilities.isWebGL2 ? 'available' : 'missing'));
     { const D = o => JSON.stringify(decide(Object.assign({gpu: true, tier: 'high', step: 0, top: 2, prs: [1, 1.25, 1.5], climbed: false}, o)));
       log(D({ms: 4}) === '{"tier":"high","step":2,"top":2}' && D({ms: 6}) === '{"tier":"high","step":1,"top":2}' && D({ms: 9}) === 'null' && D({ms: 15, step: 2}) === '{"tier":"high","step":1,"top":1}' && D({ms: 4, step: 1, top: 1}) === 'null'
@@ -2056,9 +2108,9 @@ if (qs.has('selftest')) {
     log(P.z < -18.5, `walk along the causeway (z ${P.z.toFixed(1)})`);
     P.set(0, 0, -22); yaw = Math.PI / 2; pitch = -.15; await hold('w', 3200);
     log(P.x < -6.6 && P.x > -7.4, `cross the bridge to the lectern, stopped by it (x ${P.x.toFixed(2)})`);
-    await wait(300); log(!!near && near.label.includes('README'), 'README prompt shows at the lectern');
+    await wait(300); log(!!near && near.label === 'read the note', 'the note\'s prompt shows at the lectern');
     dispatchEvent(new KeyboardEvent('keydown', {key: 'e'})); dispatchEvent(new KeyboardEvent('keyup', {key: 'e'})); await wait(400);
-    log(!!panel, 'E opens README'); dispatchEvent(new KeyboardEvent('keydown', {key: 'e'})); dispatchEvent(new KeyboardEvent('keyup', {key: 'e'})); await wait(300); log(!panel, 'E closes README');
+    log(!!panel && /hey Maksas/.test($('#panel').textContent) && !/rakzo/i.test(document.title + document.body.innerText), 'E opens the note'); dispatchEvent(new KeyboardEvent('keydown', {key: 'e'})); dispatchEvent(new KeyboardEvent('keyup', {key: 'e'})); await wait(300); log(!panel, 'E closes the note');
     yaw = -Math.PI / 2; await hold('w', 2800); log(P.x > -1.7 && P.x < 1.71, `walk back to the causeway (x ${P.x.toFixed(2)})`);
     P.set(0, 0, -50); yaw = 0; await hold('w', 3600); await wait(200);
     log(!!major || EV.done, 'transformation starts near the gap');
@@ -2067,8 +2119,9 @@ if (qs.has('selftest')) {
     // THE PASSAGE and the Music Room
     const press = async () => { dispatchEvent(new KeyboardEvent('keydown', {key: 'e'})); dispatchEvent(new KeyboardEvent('keyup', {key: 'e'})); await wait(400); };
     await until(() => ROOM && MUSIC.puzzle, 15000); log(!!ROOM && !!MUSIC.puzzle, 'music room, score, music and lore modules loaded');
-    log(ALIGN.on && !slabReady(), 'the slab sleeps while the alignment runs');
-    ALIGN.go(158.5); await until(() => ALIGN.done, 8000); log(!!ALIGN.done && slabReady(), 'the slab wakes when the alignment is over');
+    log(ALIGN.on && !slabReady(), 'the slab sleeps as the alignment begins');
+    ALIGN.go(18); await until(slabReady, 3000); log(slabReady() && ALIGN.on && !ALIGN.done, 'it wakes long before the alignment is over');
+    ALIGN.go(158.5); await until(() => ALIGN.done, 8000); log(!!ALIGN.done && slabReady(), 'and stays awake when it is');
     P.set(0, 0, -98); yaw = 0; pitch = -.2; await hold('w', 3400); await wait(300);
     log(!!near && near.label === 'touch the slab', `walk onto the slab, its prompt shows (z ${P.z.toFixed(2)})`);
     const o0 = {el: o.el[o.i].el, at: o.el[o.i].el.currentTime, t: AC.currentTime, loops: o.loops};
@@ -2077,35 +2130,55 @@ if (qs.has('selftest')) {
     await until(() => !o.to, 40000); { const el = o.el[o.i].el, drift = el.currentTime - o0.at - (AC.currentTime - o0.t); heard(DOORS[0].k === 0 && o.plays === 1 && (o.loops > o0.loops || el === o0.el && Math.abs(drift) < .5) && cue('outsider').join() === '0.6,0.4,0', `one song over the whole ride, in its place (${drift.toFixed(2)} s off), and it goes when the doors have shut behind you`); }
     await until(() => RIDE.where === 'room' && !RIDE.on, 40000); const sw = RIDE.log.find(l => l[0] === 'swap' && l[1] === 'room');
     log(WORLD === ROOM.scene && !!sw && sw[3] === 0 && sw[4] === 0, `arrive in the Music Room; the swap happened behind shut doors (${sw && sw.slice(3).join('/')})`);
-    RIDE.sc = 1; ROOM.R.sc = 4; P.set(TUN.x + 1.6, 0, ROOM_DOCK.z + 2); yaw = 0; pitch = 0; await hold('w', 3000);
-    log(P.z < ROOM_DOCK.z - 4.3 && ROOM.free(P.x, P.z) && !inSlab(P.x, P.z), `step off the slab into the room (z ${P.z.toFixed(1)})`);
-    log(!ROOM.free(TUN.x + 19.9, -1070) && !ROOM.free(TUN.x, -1040.2) && !ROOM.free(TUN.x + 2, -1047), 'room walls and the dock pit are solid');
-    { const g = [0, .1, .2, 1].map(p => gateAt(p));   // the gate and the things left in the hall (owner brief 2026-12-22)
+    const PL = ROOM.PLAN, qx = SLAB.position.x;   // from the gate to the microphone it is one straight line
+    { const y0 = yaw, l = ROOM.lv, was = ROOM.R.at === null && l.chandelier === ROOM.CLUB.light.chandelier[0]; yaw += .4; await wait(100);
+      log(inSlab(P.x, P.z) && Math.abs(qx - TUN.x - PL.DX) < .01 && P.z < PL.QUAY && ROOM.R.back && Math.abs(PL.DX - PL.MIC[0]) < .3 && was && Math.abs(yaw - y0 - .4) < .01, `you arrive behind the stage, on the slab at its dock (z ${P.z.toFixed(1)}), the passage, the gap in the curtain and the microphone in one line before you`); }
+    await until(() => DOORS[1].k === 0, 9000); log(DOORS[1].k === 0 && RIDE.closing == null, 'the gate shuts behind you');
+    RIDE.sc = 1; ROOM.R.sc = 4; P.set(qx + 1.2, 0, SLAB.position.z); yaw = Math.PI; pitch = 0; await hold('w', 2600);
+    log(P.z > SLAB.position.z + 4.3 && ROOM.free(P.x, P.z) && !inSlab(P.x, P.z), `step off the slab toward the curtain (z ${P.z.toFixed(1)})`);
+    log([[19.9, -1054], [7, -1070], [-20, -1070], [4.6, -1092], [PL.DX - 3.6, -1100], [PL.DX + 3.6, -1100], [PL.DX, -1126], [PL.DX - 4.45, -1118], [PL.DX - 1.4, PL.BACK], [PL.DX + 1.4, PL.BACK], [1.4, -1115]].every(([x, z]) => !ROOM.free(TUN.x + x, z)), 'the walls, the stairs, the curtain beside its gap and the dock pit are solid, and the Vault cannot be got into from the dock');
+    { const g = [0, .1, .2, 1].map(p => gateAt(p));   // the gate, and where you can get to in the club
       log(g[0].bolt === 0 && g[1].bolt === 1 && g[1].gap === 0 && g[2].gap > .1 && g[2].leak > .9 && g[2].lift === 0 && g[3].lift === GATE_TRAVEL && GATE_TRAVEL > (TUN.y1 - TUN.y0) / 2, 'the gate: the bolts draw, a crack lets the light in, only then do the halves travel, clear of the way');
-      const seen = new Set(), q = [[0, 0]], ok = (x, z) => [...seen].some(k => { const [i, j] = k.split(','); return Math.hypot(i * .3 - x, j * .3 - 1054 - z) < 1.6; });
+      ROOM.R.back = true; const seen = new Set(), q = [[Math.round(PL.DX / .3), Math.round((PL.QUAY - 1 + 1054) / .3)]], ok = (x, z) => [...seen].some(k => { const [i, j] = k.split(','); return Math.hypot(i * .3 - x, j * .3 - 1054 - z) < 1.6; });
       while (q.length) { const [i, j] = q.pop(), k = i + ',' + j; if (seen.has(k) || !ROOM.free(TUN.x + i * .3, j * .3 - 1054)) continue; seen.add(k); q.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
-      const goals = [...ROOM.targets.map(T => [T.pos.x - TUN.x, T.pos.z]), [0, -1106.6], ...ROOM.LEFT.map(r => [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2])];
-      log(ROOM.LEFT.every(r => !ROOM.free(TUN.x + (r[0] + r[1]) / 2, (r[2] + r[3]) / 2)) && goals.every(([x, z]) => ok(x, z)), `what was left in the hall is solid, and it, the score and the Vault's door can all be walked up to (${goals.length} places)`); }
-    { const first = SC.grand.state === 'missing' ? 'theme' : 'grand', a = score.log.find(l => l[0] === 'outsider' && !l[1])[3], b = first === 'grand' ? score.log.find(l => l[0] === 'grand')[3] : MUSIC.music.state.log[0][1]; heard(score.heard.join() === first && b - a > SCORE.ride.out && b - a < SCORE.ride.out + 1, `the room's music starts as soon as that one is gone (${first}, ${(b - a).toFixed(1)} s after)`); }
-    await until(() => MUSIC.lore.shown > 0, 12000); log(MUSIC.lore.shown > 0 && MUSIC.titled, `lights come up; the room's name was shown, lore shown ${MUSIC.lore.shown}`);
-    { const sh = ROOM.view.sheet, a = 26 * Math.PI / 180; P.set(sh.x + Math.sin(a) * 1.15, 0, sh.z + Math.cos(a) * 1.15); yaw = a; pitch = -.35; }
+      const goals = [...ROOM.targets.map(T => [T.pos.x - TUN.x, T.pos.z]), [0, -1106.6], ROOM.PLAN.MIC, ROOM.PLAN.DRUMS, ...ROOM.LEFT.map(r => [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2])];
+      const N = [...Array(12)].map((_, i) => [Math.cos(i * Math.PI / 6) * .47, Math.sin(i * Math.PI / 6) * .47]), wide = (x, z) => N.every(([a, b]) => ROOM.free(TUN.x + x + a, z + b)), W = new Set(), s = [ROOM.PLAN.STAND[0] + .6, ROOM.PLAN.STAND[1] + 1.3], w = [[Math.round(s[0] / .15), Math.round((s[1] + 1054) / .15)]];   // .47 m from anything you bump into: 1.5 m between the things themselves, and some
+      while (w.length) { const [i, j] = w.pop(), k = i + ',' + j; if (W.has(k) || !wide(i * .15, j * .15 - 1054)) continue; W.add(k); w.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); } const lane = (x, z) => [...W].some(k => { const [i, j] = k.split(','); return Math.hypot(i * .15 - x, j * .15 - 1054 - z) < .5; });
+      const T = ROOM.CLUB.tables, near_ = Math.min(...T.flatMap((a, i) => T.slice(i + 1).map(b => Math.hypot(a[0] - b[0], a[1] - b[1])))); log(lane(ROOM.PLAN.MIC[0] - .4, ROOM.PLAN.MIC[1] + 1.3) && lane(1.4, -1084) && lane(.2, -1106) && lane(-7, -1075) && lane(-1.2, -1060) && near_ > 2.3, `a lane 1.5 m wide from the score, off the stage, to the stairs, the Vault's door and up between the ${T.length} tables`);
+      ROOM.R.back = false; log(ROOM.LEFT.every(r => !ROOM.free(TUN.x + (r[0] + r[1]) / 2, (r[2] + r[3]) / 2)) && goals.every(([x, z]) => ok(x, z)), `what was left in the club is solid, and it, the microphone, the score and the Vault's door can all be walked up to from the dock (${goals.length} places)`); }
+    ROOM.R.back = true; P.set(TUN.x + PL.DX, 0, PL.QUAY - 1.2); yaw = Math.PI; pitch = 0; keys.shift = true; await hold('w', 5600); keys.shift = false; await until(() => !ROOM.R.back, 500);
+    log(P.z > PL.BACK + 1 && Math.abs(P.y - PL.STAGE) < .05 && !ROOM.R.back && ROOM.R.at === null && ROOM.R.words.every(w => w !== null), `walk through the passage, the words on its floor lighting up one by one, and the gap in the curtain, out onto the stage (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`);
+    { P.set(TUN.x + PL.DX, 0, PL.BACK + 2.5); await wait(300); cam.getWorldDirection(_fw); const see = q => _v.set(q[0] + TUN.x, 1.2, q[1]).sub(cam.position).normalize().dot(_fw) > .62, n = ROOM.CLUB.tables.filter(see).length; log(see(PL.MIC) && n >= 12 && !ROOM.R.back && !free(TUN.x, -1109), `the microphone and ${n} tables before you`); }
+    const first = SC.preshow.state === 'missing' ? 'house' : 'preshow', LV = ROOM.lv, CL = ROOM.CLUB.light, S0 = ROOM.CLUB.song;   // before the show
+    { const a = score.log.find(l => l[0] === 'outsider' && !l[1])[3], b = first === 'preshow' ? score.log.find(l => l[0] === 'preshow')[3] : MUSIC.music.state.log[0][1]; heard(score.heard.join() === first && b - a > SCORE.ride.out - .02 && b - a < SCORE.ride.out + 1, `no music before the show, only the air of the room, as soon as that song is gone (${first}, ${(b - a).toFixed(1)} s after)`); }
+    await until(() => MUSIC.lore.shown > 0, 12000); log(MUSIC.lore.shown > 0 && MUSIC.titled, `the room's name was shown, lore shown ${MUSIC.lore.shown}`);
+    log(ROOM.R.at === null && !SC.mia.on && ['chandelier', 'tables', 'walls', 'curtain', 'wash'].every(k => LV[k] === CL[k][0]) && LV.mic === 0 && LV.exit === CL.exit[0], 'the club is lit and waits: no show, no theme, the way out in the shadow');
+    P.set(TUN.x + PL.MIC[0] - .15, .6, PL.MIC[1] - 1.2); yaw = Math.PI; pitch = 0; await wait(5000); const idle = ROOM.R.at === null && !SC.mia.on, on = !!near && near.label === 'touch the microphone'; await press(); const x0 = P.x; await hold('d', 600);
+    log(idle && on && ROOM.R.at !== null && Math.abs(P.x - x0) > .7, 'stand at the microphone and nothing happens; touch it and the show begins, and you can walk through it');
+    await until(() => ROOM.R.piano !== null, 9000); const at1 = ROOM.R.piano - ROOM.R.at; { const l = score.log.find(l => l[0] === 'mia'), t0 = first === 'preshow' ? score.log.filter(l => l[0] === 'preshow').pop()[3] : (MUSIC.music.state.log.find(l => l[0] === 'stop') || [])[1];
+      heard(SC.mia.state === 'missing' ? !score.heard.length : score.heard.join() === 'mia' && l[1] === S0.mia.level && l[3] - t0 >= S0.preshow.out && !SC.mia.loop, `the bed fades to nothing, then the theme, once through (${l ? (l[3] - t0).toFixed(1) + ' s later' : 'missing: silence'})`); }
+    await until(() => LV.piano > .99 && LV.mic > .99 && LV.chandelier < CL.chandelier[1] + .01, 12000); log(at1 > S0.mia.after && LV.piano > .99 && LV.mic > .99 && ['chandelier', 'tables', 'walls', 'curtain', 'wash'].every(k => Math.abs(LV[k] - CL[k][1]) < .01), `the lamps go low, the microphone's comes up, and the piano's with the piano (${at1.toFixed(1)} s in)`);
+    { const sh = ROOM.view.sheet, a = ROOM.STANDS[0].ry; P.set(sh.x + Math.sin(a) * 1.15, 0, sh.z + Math.cos(a) * 1.15); yaw = a; pitch = -.35; }
     await wait(700); log(!!near && near.label === 'read the score', 'the score on the stand by the piano can be read');
-    await press(); log(!!panel && !MUSIC.music.on && Object.values(SC).every(s => !s.to) && !!document.querySelector('#riff svg'), 'E opens the score; the music fades out'); const plays = () => SC.grand.plays + MUSIC.music.state.log.filter(l => l[0] === 'start').length, p0 = plays();
+    await press(); log(!!panel && !MUSIC.music.on && Object.values(SC).every(s => !s.to) && !!document.querySelector('#riff svg'), 'E opens the score; the music fades out'); const plays = () => SC.mia.plays + SC.preshow.plays + MUSIC.music.state.log.filter(l => l[0] === 'start').length, p0 = plays();
     const T = MUSIC.puzzle.test, MOP = 'master_of_puppets.tab';
     log(T.commitAt('sonne.tab', 1, 5, '3').startsWith('that one was already right') && /note was fine|just not there/.test(T.commitAt(MOP, 2, 5, '13')) && !MUSIC.puzzle.isSolved(), 'riff: right tab/wrong tab and wrong-place entries are refused, as before');
     await press(); await wait(2500); log(!panel && !score.heard.length, `close it unsolved: the music stays away (${score.heard.join() || 'silence'})`); await press();
     log(/note was fine|just not there/.test(T.commitAt(MOP, 16, 5, '7')) && !MUSIC.puzzle.isSolved(), 'riff: the wrong fret at the right place is refused');
     log(T.commitAt(MOP, 16, 5, '6').startsWith('fixed') && MUSIC.puzzle.isSolved() && MUSIC.puzzle.data[MOP].ev[16][1][0][1] === 6, 'riff: 6 in the third bar fixes it');
-    await press(); log(!panel && !score.heard.length, 'E closes the solved score; the archive music has stopped for good'); const shut = !free(TUN.x, -1109) && ROOM.vault.ST.door === 0; await until(() => $('#number b')?.textContent === '7' && ROOM.SEVEN.S.t > 4.6, 9000); log(ROOM.SEVEN.S.struck, 'the strings run out over the floor and are struck'); log($('#number b')?.textContent === '7', 'the fixed riff gives the first number, 7');
+    await press(); const shut = !free(TUN.x, -1109) && ROOM.vault.ST.door === 0; await wait(300); log(!panel, 'E closes the solved score'); await until(() => $('#number b')?.textContent === '7' && ROOM.SEVEN.S.t > 4.6, 9000); log(ROOM.SEVEN.S.t > 4.6 && ROOM.SEVEN.light() > .9, 'the projector throws the 7 on the dance floor');
+    log(!score.heard.length && !SC.voodoo, `the riff is right, and the club stays silent (${score.heard.join() || 'silence'})`); await until(() => LV.exit > .99, 9000); log(LV.exit > .99, 'the stairs and the way to the Vault light up'); log($('#number b')?.textContent === '7', 'the fixed riff gives the first number, 7');
     { const V = ROOM.vault, HX = V.DESK.x, face = (x, z, y) => { const dx = x - P.x, dz = z - P.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - P.y - EYE, Math.hypot(dx, dz)); };   // the Vault (owner brief 2026-12-17)
       log(shut, 'the Vault door is shut until the riff is fixed, then opens');
-      await until(() => V.ST.door >= 1, 12000); log(V.ST.door >= 1 && V.group.visible && free(HX, -1109), `the door behind the guitar opened (${V.ST.door.toFixed(2)})`);
-      P.set(HX, 0, -1106.6); yaw = 0; pitch = 0; await hold('w', 2600); log(V.inside(P.x, P.z) && Math.abs(P.y - .6) < .05, `walk through into the Vault (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`); heard(SC.graysmith.state === 'missing' ? !score.heard.length : score.heard.join() === 'graysmith' && SC.graysmith.to === .3, 'and Graysmith Obsessed comes in');
+      await until(() => V.ST.door >= 1, 12000); log(V.ST.door >= 1 && V.group.visible && free(HX, -1109), `the door past the stairs opened (${V.ST.door.toFixed(2)})`);
+      P.set(HX - .8, 0, -1106.6); yaw = 0; pitch = 0; await hold('w', 2600); log(V.inside(P.x, P.z) && Math.abs(P.y - .6) < .05, `walk through into the Vault (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`); log(!ROOM.R.back && !ROOM.R.dock && V.group.visible && !SLAB.visible && !TUNNEL.visible, 'nothing of the dock or the club stands in the Vault'); heard(!SC.graysmith.on, 'the dark archive has no song yet');
       P.set(HX - .2, P.y, -1114.9); face(HX - .1, -1116.28, .6 + .78); await wait(400); log(!!near && near.label === 'read the case file', 'the case file is on the desk');
       await press(); log(!!panel && /tung tung tung sahur/i.test($('#pin').textContent), 'E reads the case file'); await wait(3500); log(V.ST.revealAt == null && V.ST.lit < 0, 'the archive stays dark while you read'); const tl = clock; await press();
             await until(() => V.ST.lit > 0, 9000); log(V.ST.revealAt != null && Math.abs(V.ST.revealAt - tl - 3) < .3 && V.ST.lit > 0, `close it and the lamps start ${(V.ST.revealAt - tl).toFixed(1)} s later`); P.set(HX, P.y, -1111.5);
-      await until(() => V.ST.lit > 4.2, 8000); log(!free(HX + 8.9, -1130) && !free(HX - 8.9, -1150) && free(HX + 11, -1130), 'the stacks are solid, the aisles walkable');
-      for (const f of V.folders) { P.set(f.x + f.face * 1.2, P.y, f.z); face(f.x, f.z, f.y); await wait(300); if (near && near.label === 'take the photograph') { await press(); await press(); } }
+      await until(() => V.ST.lit > 4.2, 8000); const early = !V.ST.titled && !SC.graysmith.on; await until(() => V.ST.titled, 6000); await wait(300); heard(early && (SC.graysmith.state === 'missing' || SC.graysmith.on && SC.graysmith.to === SCORE.vault.level && cue('graysmith').length === 1), 'Graysmith Obsessed waits until every lamp is lit and the title shows'); log(!free(HX + 8.9, -1130) && !free(HX - 8.9, -1150) && free(HX + 11, -1130), 'the stacks are solid, the aisles walkable');
+      { const F = V.floors, D = F.decks, n = [1, 2, 3, 4].map(f => D.filter(q => q[0] === f).length), over = D.filter(q => q[1] < 0 && q[2] > 0).length; log(F.count === 5 && F.height === 4 && n.every(k => k > 50) && over === 6 && D.every(q => q[1] < q[2] && q[3] > q[4] && Math.max(-q[1], q[2]) < 35.6 && q[3] < -1110 && q[4] > V.ZE), `four floors of walkways overhead (${n}), and only ${over} bridges over the middle aisle`); }
+      let dock = 0; for (const f of V.folders) { P.set(f.x + f.face * 1.2, P.y, f.z); face(f.x, f.z, f.y); await wait(300); if (ROOM.R.dock || SLAB.visible || !V.group.visible) dock++; if (near && near.label === 'take the photograph') { await press(); await press(); } }
+      for (const dx of [-12, -7, -3, 5]) { P.set(HX + dx, P.y, -1113); await wait(80); if (ROOM.R.dock || SLAB.visible || !V.group.visible) dock++; } log(!dock, 'the dock and the club stay away wherever you stand in the Vault');
       log(V.folders.every(f => f.found) && V.ST.carried.length === 4, `all four folders opened, photographs carried (${V.ST.carried.length})`);
       P.set(HX + 2.78, P.y, -1115.8); log(free(P.x, P.z), 'there is room to stand before the board'); face(V.BOARD.pos.x, V.BOARD.pos.z, V.BOARD.pos.y + V.BOARD.y); await wait(300); log(!!near && near.label === 'pin the photographs', 'the board takes the photographs');
       await press(); log(V.ST.pinned === 4 && V.photos.every(m => m.visible), 'all four pinned'); await until(() => $('#number b')?.textContent === '0', 9000); log($('#number b')?.textContent === '0', 'the full board gives the second number, 0');
@@ -2115,25 +2188,29 @@ if (qs.has('selftest')) {
       keys.w = true; await until(() => WORLD === SHORE.scene, 9000); keys.w = keys.shift = false; const SU = SHORE.U, SZ = SHORE.SPAWN.z; log(WORLD === SHORE.scene && SZ > 30 && Math.abs(P.z - SZ) < 2 && SHORE.ST.at != null && !MUSIC.music.on, `walk into the light: out on the shore, far up the sand (z ${P.z.toFixed(1)}), the room's music gone`);
       log(SU.uSun.value.y > .19 && SU.uRise.value === 1 && SU.uCov.value > .75 && SU.uTot.value === 0, `the sun is up and all but covered (cov ${SU.uCov.value.toFixed(2)}), not yet total`);
       await until(() => WHITE.k === 0, 9000); log(WHITE.k === 0, 'the white clears from the sea');
-      yaw = 0; pitch = 0; keys.w = keys.shift = true; await until(() => P.z < -2, 16000); await wait(400); keys.w = keys.shift = false; log(P.z > -2.6 && P.z < -1.5 && P.y < 0 && Math.abs(P.x) < 1, `walk down the whole beach into the shallows, no further (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`);
-      P.set(0, 0, SZ - 5); yaw = Math.PI; await hold('w', 1500); log(P.z > SZ - 2.5, `nothing stands behind you; the beach is open (z ${P.z.toFixed(1)})`); { const q = SHORE.ROCKS[0]; log(!free(q[0], q[1]) && free(0, 7) && !free(8.4, 31.6) && !free(-12.2, 29.8), 'the boulders and the fallen wall are solid'); }
-      { const M = TASK.test.M, S = TASK.test.S, PIC = SHORE.pictures.PIC, key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', {key: k})), {ECLIPSE: E} = await import('./shore/shore.js'); P.set(1.5, 0, 4.7); yaw = 0; pitch = -.35; await wait(400); log(!!near && near.label === 'put your hands on the stone', 'the moon dial on the beach');
+      yaw = 0; pitch = 0; keys.w = keys.shift = true; await until(() => P.z < -2, 45000); await wait(400); keys.w = keys.shift = false; log(P.z > -2.6 && P.z < -1.5 && P.y < 0 && Math.abs(P.x) < 1, `walk down the whole beach into the shallows, no further (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`);
+      P.set(0, 0, SZ - 5); yaw = Math.PI; await hold('w', 1500); log(P.z > SZ - 2.5, `nothing stands behind you; the beach is open (z ${P.z.toFixed(1)})`); { const q = SHORE.ROCKS[0]; log(!free(q[0], q[1]) && free(0, 7) && !free(8.4, 31.6) && !free(-12.2, 29.8), 'the boulders and the fallen wall are solid'); log(!free(-15, 105) && !free(18, 85) && [120, 100, 80, 60, 40, 20].every(z => free(-4, z) && free(4, z)), 'the basalt is solid, and the way between is open'); }
+      { const M = TASK.test.M, S = TASK.test.S, PIC = SHORE.pictures.PIC, key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', {key: k})), {ECLIPSE: E} = await import('./shore/shore.js'), {reach} = await import('./shore/tasks.js'), T = E.time; P.set(1.5, 0, 4.7); yaw = 0; pitch = -.35; await wait(400); log(!!near && near.label === 'put your hands on the stone', 'the moon dial on the beach');
         log(SU.uTot.value === 0 && Math.hypot(M.x, M.y) > .021, `left alone it creeps closer and never closes (${Math.hypot(M.x, M.y).toFixed(3)})`); await press(); let top = 0, back = 0, near_ = 1, shown = new Set(), shook = 0; const got = await until(() => PIC.ready || PIC.asked && PIC.done, 9000), films = PIC.films.length;   // the pictures are fetched on arrival; with none there, it plays without
-        const steer = async ms => { const t0 = performance.now(); while (M.lock == null && performance.now() - t0 < ms) { const px = E.out * Math.cos(M.dir) - M.x - M.vx * .4, py = E.out * Math.sin(M.dir) - M.y - M.vy * .4; key('d', px > .01); key('a', px < -.01); key('w', py > .01); key('s', py < -.01);
-          if (S.k > .3) { back = Math.max(back, top - M.way); shook = Math.max(shook, Math.abs(SHORE.shake.x)); } else top = M.way; if (SHORE.pictures.on && SU.uPic.value > .1) shown.add(PIC.i); near_ = Math.min(near_, Math.hypot(M.x, M.y)); await wait(30); } for (const k of 'wasd') key(k, false); };
-        await steer(120000); log(M.lock != null && TASK.ST.solved && !!got, 'the moon pushed off the sun with the keys and held on the ring: it lets go'); log(S.n >= 1 && back > .1 && shook > 0 && near_ > .021, `it surged ${S.n} times and dragged the moon back (by ${back.toFixed(2)} of the way), never to totality`);
+        let opened = null; const steer = async (ms, stop = () => false) => { const t0 = performance.now(); while (M.lock == null && !stop() && performance.now() - t0 < ms) { const px = E.out * Math.cos(M.dir) - M.x - M.vx * .4, py = E.out * Math.sin(M.dir) - M.y - M.vy * .4; key('d', px > .01); key('a', px < -.01); key('w', py > .01); key('s', py < -.01);
+          if (S.k > .3) { back = Math.max(back, top - M.way); shook = Math.max(shook, Math.abs(SHORE.shake.x)); } else top = M.way; if (SHORE.pictures.on) opened ??= SHORE.ST.age; if (SHORE.pictures.on && SU.uPic.value > .1) shown.add(PIC.i); near_ = Math.min(near_, Math.hypot(M.x, M.y)); await wait(30); } for (const k of 'wasd') key(k, false); };
+        // the three minutes, with the waiting between their beats skipped: the first push, the clips, the last push, the end
+        const skip = a => { SHORE.ST.age = Math.max(SHORE.ST.age, a); }; skip(T.push); await steer(20000, () => S.n > 1 && M.top > E.sky.at); const most = M.top; skip(T.clips - 3); await steer(75000, () => films ? M.pics && !SHORE.pictures.on : SHORE.ST.age > T.clips + 5); skip(T.last - 1); await steer(6000); const early = M.lock; skip(T.end);
+        log(T.push < T.clips && T.clips < T.last && T.last < T.end && reach(0) === T.reach[0] && reach(T.last) === T.reach[2] && reach(T.end) === 1 && most > E.sky.at && most < .9 && early == null && (!films || opened >= T.clips && opened < T.clips + 6), `the pushing keeps to the song: ${most.toFixed(2)} of the way at first, the sky opens at ${opened ? opened.toFixed(1) : '-'} s, and it cannot be stopped before the last push`);
+        await steer(90000); log(M.lock != null && TASK.ST.solved && !!got, 'the moon pushed off the sun with the keys and held on the ring: it lets go'); log(S.n >= 1 && back > .1 && shook > 0 && near_ > .021, `it surged ${S.n} times and dragged the moon back (by ${back.toFixed(2)} of the way), never to totality`);
         log(shown.size === films, films ? `${films} pictures shown in the sky` : 'no pictures there: passed over'); await until(() => SU.uCov.value === 0 && !panel, 9000); log(SU.uCov.value === 0 && SU.uTot.value === 0 && !panel, 'the eclipse is stopped, the sun whole; the panel closes');
         await until(() => TASK.test.sm.uniforms.uF.value === 1, 16000); log(TASK.test.sm.uniforms.uF.value === 1 && TASK.test.spots.length > 40, `stars form the last number (${TASK.test.spots.length} stars)`); log([MUSIC.config.reward, (await import('./vault/vault.js')).DIGIT, (await import('./shore/tasks.js')).LAST_DIGIT].join('') === '704', 'the three numbers make 704'); }
-      renderer.toneMapping = THREE.AgXToneMapping; FINAL.uniforms.uExp.value = 1.12; FINAL.needsUpdate = true; __slice.toRoom(); $('#white').style.opacity = WHITE.k = 0; WHITE.at = null; P.set(HX, .6, -1111); log(WORLD === ROOM.scene, '(debug: back to the room to finish the test)');
-      { const g = score.log.filter(l => l[0] === 'graysmith'), dark = g.slice(cue('graysmith').indexOf(.42) + 1), out0 = dark.findIndex(l => !l[1]), sea = score.log.filter(l => l[0] === 'serious');   // read from the score's own log, so it needs nothing from the beach's lines above
-        heard(SC.graysmith.state === 'missing' ? !g.length : g[0][1] === .3 && g[1][1] === .42 && out0 > 5 && dark.slice(0, out0 + 1).every((l, i) => !i || l[1] <= dark[i - 1][1]), `Graysmith Obsessed rose with the lamps and went with the tunnel's light (${out0} steps down to 0)`);
+      renderer.toneMapping = THREE.AgXToneMapping; FINAL.uniforms.uExp.value = 1.12; FINAL.needsUpdate = true; __slice.toRoom(); ROOM.R.back = false; $('#white').style.opacity = WHITE.k = 0; WHITE.at = null; P.set(HX, .6, -1111); log(WORLD === ROOM.scene, '(debug: back to the room to finish the test)');
+      { const g = score.log.filter(l => l[0] === 'graysmith'), dark = g.slice(1), out0 = dark.findIndex(l => !l[1]), sea = score.log.filter(l => l[0] === 'serious');   // read from the score's own log, so it needs nothing from the beach's lines above
+        heard(SC.graysmith.state === 'missing' ? !g.length : g[0][1] === SCORE.vault.level && out0 > 5 && dark.slice(0, out0 + 1).every((l, i) => !i || l[1] <= dark[i - 1][1]), `Graysmith Obsessed went with the tunnel's light (${out0} steps down to 0)`);
         heard(SC.serious.state === 'missing' ? !sea.length : sea[0][1] === .45 && sea[0][3] - dark[out0][3] > 9.5 && sea[1][1] === .65 && SC.serious.plays === 1, `Don't Be So Serious: ${sea.length ? (sea[0][3] - (dark[out0] || [0, 0, 0, 0])[3]).toFixed(1) + ' s after you arrive, and up when the dial is solved' : 'missing: only surf'}`); }
       P.set(HX, P.y, -1112); yaw = Math.PI; pitch = 0; await until(() => V.ST.sk >= 1, 6000); await hold('w', 1200); log(V.ST.way === 'shut' && V.inside(P.x, P.z), `the door has shut behind you (z ${P.z.toFixed(1)})`);
       await press(); await until(() => V.ST.sk < .1, 6000); log(V.ST.sk < .15, 'E opens it again from inside');
       await hold('w', 2600); log(!V.inside(P.x, P.z) && WORLD === ROOM.scene, `walk back into the Music Room (z ${P.z.toFixed(1)})`); }
-    P.set(TUN.x, 0, ROOM_DOCK.z - 4); yaw = Math.PI; pitch = -.4; await wait(600);
+    P.set(TUN.x + PL.DX, .6, PL.BACK + 2); yaw = 0; pitch = 0; keys.shift = true; await hold('w', 5200); keys.shift = false; log(ROOM.R.back && P.z < PL.QUAY + 1 && !ROOM.vault.group.visible && SLAB.visible, `back through the curtain to the dock (z ${P.z.toFixed(1)})`);
+    P.set(SLAB.position.x, 0, SLAB.position.z + 4.05); yaw = 0; pitch = -.4; await wait(600);
     log(!!near && near.label === 'return to the threshold', 'the plinth offers the way back');
-    heard(plays() === p0 && !score.heard.some(k => k === 'grand' || k === 'theme'), 'opening the score hushed the Archives for good: nothing of theirs has played since'); const at0 = o.el[o.i].el.currentTime;
+    heard(plays() === p0 && !score.heard.some(k => k === 'mia' || k === 'preshow' || k === 'house'), 'opening the score hushed the club for good: neither its air nor the theme has been heard since'); const at0 = o.el[o.i].el.currentTime;
     await press(); RIDE.sc = 6; await wait(600); heard(o.on && o.to === .4 && o.plays === 2 && o.el[o.i].el.currentTime >= at0, 'riding back, the crossing song comes in again from where it was'); await until(() => RIDE.where === 'threshold' && !RIDE.on, 40000); const sb = RIDE.log.filter(l => l[0] === 'swap').pop();
     log(WORLD === scene && SLAB.position.z === -104 && free(P.x, P.z) && sb[3] === 0 && sb[4] === 0, `back at the threshold, docked, on the causeway (z ${P.z.toFixed(1)})`);
     RIDE.sc = 1; P.x += 1.5; yaw = Math.PI; await hold('w', 4500); log(P.z > -98, `walk back up the causeway (z ${P.z.toFixed(1)})`);

@@ -1,13 +1,24 @@
 import {dress} from './dressing.js';
+import {basalt, near, inWall, dune, DUNE_GLSL, BASALT, SAND, pipes} from './basalt.js';
 import {hall} from '../music/synth.js';
 // ================================================================================================================================================
 // STOPPING THE ECLIPSE: everything there is to tune (owner brief, 2026-12-23). angles are radians in the sky: the sun and the moon are .1 in radius, and
 // .203 apart they no longer touch. "way" is how far the moon has been pushed, 0 (almost total) to 1 (out at the empty ring). the game itself: moonDial() in tasks.js
 export const ECLIPSE = {
-  spawn: [0, 42],          // where you arrive, x and z (the water is at z 0, the dial at 3.3)
+  // THE THREE MINUTES, in seconds since you arrive (owner's brief, 2026-12-23). laid out on what the song does: 1:28 it opens up, 1:37 its peak, 1:55 to 2:01 it holds its breath, from 2:45 its loudest stretch.
+  // the song starts at `song`, so its 1:37 is heard at 1:47 here: move song, and move clips, last and end by as much
+  time: {
+    song: 10,              // 0:10  Don't Be So Serious comes in over the surf (levels: the next line)
+    push: 60,              // 1:00  about when you reach the dial: the moon is as close as it comes, and from here it gives way little by little
+    clips: 98,             // 1:38  the sky opens with a surge as the song does; the second clip's surge pulls right on its 1:37
+    last: 146,             // 2:26  the last clip has just gone, and with a surge the last push begins (the five and their gaps run for 47 s from clips: with more or fewer of them, move this)
+    end: 170,              // 2:50  the moon can be pushed all the way out. if it is still not stopped, every surge from here on is lighter (mercy)
+    reach: [.42, .74, .80, 1]},   // how far the moon can be pushed at push, clips, last and end, as a part of the way; in between it grows evenly. come late and you only have to do what is left
+  song: {level: .45, in: 6, solved: .65, rise: 8},   // its level and the seconds it fades in; stopped: the level it swells to, and over how long. it then plays to its end (6:13)
+  spawn: [0, 120],         // where you arrive, x and z (the water is at z 0, the dial at 3.3). 2.6 m a second on foot, 4.4 running
   arrive: .040,            // how far the moon's middle is from the sun's as you arrive ...
   closest: .024,           // ... and the nearest it ever comes: a thread of sun is always left (under .021 the ring of totality begins to show)
-  creep: 45,               // seconds it takes to get there
+  creep: 60,               // seconds it takes to get there
   hint: 14,                // seconds after you arrive: the line that says what is happening
   // the pushing
   out: .235,               // how far out the empty ring hangs
@@ -17,18 +28,18 @@ export const ECLIPSE = {
   heavy: 1.35,             // how fast it loses its way: higher is stiffer
   lane: .020, off: .060,   // stray this far to the side of the line, and this much is added to the pull
   dir: 2.68, sway: .38, turn: 17,   // where the ring hangs (0 right, 1.57 up, 3.14 left), how far it swings to either side of that, seconds for one swing
-  mercy: {after: 4, by: .78},   // after this many surges all of it, pull, swing and precision, grows lighter by this much with each one more: nobody stays stuck
+  mercy: {after: 0, by: .78},   // after this many surges past time.end all of it, pull, swing and precision, grows lighter by this much with each one more: nobody stays stuck
   // the surges: it overpowers you for a while and drags the moon back. each is announced by the light and the rumble before it pulls
-  surge: {first: 1, from: .26, every: [4, 6.5], warn: 1.0, last: 2.0, fade: 1.1, pull: .16, tire: .94,   // first, every: seconds with your hands on the stone, but never before the way is from · warn: light and rumble only · then last seconds of pull, dying in fade · tire: each a little weaker
-    dim: .42, shake: .0032, rumble: .55, sound: .7, surf: .45, song: .55},                   // dim: light lost · shake: radians, 0 for none · rumble, sound: loudness (made here; surge.mp3) · surf, song: what is left of them
+  surge: {first: 1, from: .26, every: [4, 6.5], warn: 1.0, last: 2.0, fade: 1.1, pull: .16, tire: .98,   // first, every: seconds with your hands on the stone, but never before the way is from · warn: light and rumble only · then last seconds of pull, dying in fade · tire: each a little weaker
+    dim: .42, shake: .0032, rumble: .55, sound: .7, surf: .45, song: .85},                   // dim: light lost · shake: radians, 0 for none · rumble, sound: loudness (made here; surge.mp3) · surf, song: what is left of them
   // the pictures in the sky
-  sky: {at: .55, stall: .80,                       // they begin when the way is this far, and until the last has gone the moon cannot be pushed beyond stall
-    clips: ['clip-1.mp4', 'clip-2.mp4', 'clip-3.mp4'],    // assets/video/beach/, one after another
-    sounds: ['clip-1.mp3', 'clip-2.mp3', 'clip-3.mp3'],   // assets/audio/beach/, each starts with its clip. empty or missing: the clip's own sound
+  sky: {at: .50, stall: .80,                       // they begin at time.clips, once the moon has been this far; and until the last has gone it cannot be pushed beyond stall
+    clips: ['clip-1.mp4', 'clip-2.mp4', 'clip-3.mp4', 'clip-4.mp4', 'clip-5.mp4'],    // assets/video/beach/, one after another
+    sounds: ['clip-1.mp3', 'clip-2.mp3', 'clip-3.mp3', 'clip-4.mp3', 'clip-5.mp3'],   // assets/audio/beach/, each starts with its clip. empty or missing: the clip's own sound
     surge: 'surge.mp3',                            // assets/audio/beach/, with every surge. empty or missing: only the rumble made here
     opacity: .80, fade: [1.6, 1.4], gap: .5,       // how strong, seconds to come and go, seconds between two
     up: .53, size: .72, feather: .62, colour: .30, tint: [1.0, .80, .76],   // height over the horizon, half its width, how much of it is soft edge, how much of its own colour it keeps, and the light it takes on
-    volume: .5, muffle: 1500, song: .45},          // the clips' sound, the frequency above which it is lost in the air (Hz), what is left of the song under it
+    volume: .5, muffle: 1500, song: .85},          // the clips' sound, the frequency above which it is lost in the air (Hz), what is left of the song under it
 };
 // THE BEACH OF TRUTH (owner brief 2026-12-18; named by the owner the same day): the last area, and there is no way back. the tunnel's light lets you out on a beach at dusk, facing the sea. the sun stands low over
 // it and the moon has all but covered it; you hold the moon back until it lets the sun go (owner, 2026-12-23; before, you closed it yourself, and ?task=1|2|3 still do). everything is drawn by shaders that share one sky function, so the sea reflects exactly what is above. its own scene; no lights.
@@ -98,7 +109,7 @@ vec3 sunOn(vec3 N, vec3 N0){ return SUNL * uRise * (1. - .95 * uCov) * max(dot(N
 const DITH = `vec3 dith(vec3 c){ vec2 q = gl_FragCoord.xy + floor(fract(uT * 3.7) * 61.); vec3 n = vec3(h21(q), h21(q + 17.), h21(q + 41.)) + vec3(h21(q + 5.), h21(q + 29.), h21(q + 67.)) - 1.; c = sqrt(max(c, 0.)) + n * 2. / 255.; c = max(c, 0.); return c * c; }\n`;
 
 // the beach's height (the shader's sandY, in js): a gentle slope up from the water, its edge wavering so the waterline is not a ruled line
-const sandY = (x, z) => (z < 30 ? z * .035 : 1.05 + (z - 30) * .012) + (.03 * Math.sin(x * .21) + .02 * Math.sin(x * .53 + 1.3)) * Math.max(0, Math.min(1, (9 - z) / 9)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, (9 - z) / 9)));
+const sandY = (x, z) => (z < 30 ? z * .035 : 1.05 + (z - 30) * .012) + dune(x, z) + (.03 * Math.sin(x * .21) + .02 * Math.sin(x * .53 + 1.3)) * Math.max(0, Math.min(1, (9 - z) / 9)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, (9 - z) / 9)));
 
 // noise that repeats, for the textures drawn once by the graphics card
 const HASHES = `float h1(vec3 p){ p = fract(p * vec3(.1031, .11369, .13787)); p += dot(p, p.yxz + 19.19); return fract((p.x + p.y) * p.z); }
@@ -110,7 +121,7 @@ const HASHES = `float h1(vec3 p){ p = fract(p * vec3(.1031, .11369, .13787)); p 
   vec2 wor(vec3 p, float per){ vec3 q = p * per, i = floor(q), f = fract(q); vec2 m = vec2(9.);   // the nearest two of scattered points
     for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 o = vec3(x, y, z), d = o + h3(mod(i + o, per)) - f; float l = dot(d, d); if (l < m.x) m = vec2(l, m.x); else if (l < m.y) m.y = l; } return sqrt(m); }`;
 
-export async function buildShore({THREE, renderer, audio}){
+export async function buildShore({THREE, renderer, audio, low = () => false}){   // low: is this the low tier just now
   const land = await (await fetch(new URL('../../assets/models/land.bin', import.meta.url))).arrayBuffer();
   const scene = new THREE.Scene();
   const RAD = .1, U = {uSun: {value: new THREE.Vector3(0, -.2, -1).normalize()}, uMoon: {value: new THREE.Vector3(0, 1, 0)}, uRad: {value: RAD},
@@ -188,7 +199,7 @@ export async function buildShore({THREE, renderer, audio}){
   // colour for one frame. those were the lights that flashed in the mountains (owner, 2026-12-21)
   const cen = t => t.replace(/\bvarying /g, 'centroid varying ');
   const mat = (frag, extra = {}) => new THREE.ShaderMaterial({uniforms: U, ...extra, vertexShader: cen(extra.vertexShader || VS), fragmentShader: cen(SKY_GLSL + DITH + 'varying vec3 vW;\n' + frag)});
-  const WAVES = `float sandY(vec2 p){ return (p.y < 30. ? p.y * .035 : 1.05 + (p.y - 30.) * .012) + (.03 * sin(p.x * .21) + .02 * sin(p.x * .53 + 1.3)) * smoothstep(9., 0., p.y); }
+  const WAVES = DUNE_GLSL + `float sandY(vec2 p){ return (p.y < 30. ? p.y * .035 : 1.05 + (p.y - 30.) * .012) + dune(p) + (.03 * sin(p.x * .21) + .02 * sin(p.x * .53 + 1.3)) * smoothstep(9., 0., p.y); }
     float swash(float x){ return 1.75 + 1.35 * sin(uT * .42 + x * .03) + (textureLod(tNoi, vec2(x * .02, uT * .012), 0.).r - .5) * 1.6; }
     // the swell, and the breakers: a line of water that steepens as it nears the beach and falls. x its height, y the foam on it
     float wob(float x){ return (textureLod(tNoi, vec2(x * .0045, .37), 2.).r - .5) * 26.; }
@@ -251,27 +262,36 @@ export async function buildShore({THREE, renderer, audio}){
   // the sand still dark; past the tide line it is pale, dry and porous. on it pools, and the swash itself running up and back with its lace of foam
   const sandG = new THREE.PlaneGeometry(900, 260, 450, 130); sandG.rotateX(-Math.PI / 2); sandG.translate(0, 0, 124);
   { const ps = sandG.attributes.position; for (let i = 0; i < ps.count; i++) { const z = ps.getZ(i); ps.setY(i, sandY(ps.getX(i), z)); } sandG.computeVertexNormals(); }
+  const num = L => L.map(v => v.toFixed(4)).join();
   const sand = new THREE.Mesh(sandG, mat(BEACH + `
+    uniform sampler2D tBas;
+    // the runs that drain the beach (SAND.runs): x how much water, y the slope of their banks, z the film still running down the middle
+    void run(inout vec3 o, vec2 p, float a, float b, float c, float k, float ph, float from, float w, float nz){ w *= mix(1.5, .5, clamp(p.y / from, 0., 1.)); float d = (p.x - a - b * p.y - c * sin(k * p.y + ph)) / w + nz * 1.5, on = smoothstep(from, from * .72, p.y);
+      o.x = max(o.x, smoothstep(1.7, .55, abs(d)) * on); o.y += d * exp(-d * d * 1.3) * on * .20 / w; o.z = max(o.z, smoothstep(.62, .30, abs(d + nz)) * on); }
     // a texture read twice, turned and at another size, one giving way to the other in patches as wide as a few strides: its own repeat never lines up
     vec4 loose(vec2 p, float k, float m){ vec4 a = texture2D(tNoi, p * k), b = texture2D(tNoi, mat2(.79, .613, -.613, .79) * p * k * .717 + .37); return (mix(a, b, m) - .5) / sqrt(m * m + (1. - m) * (1. - m)) + .5; }
     float hgt(vec2 p, float m){ return texture2D(tNoi, p * vec2(.045, .16)).r * .10 + texture2D(tNoi, p * .37).r * .035 + loose(p, 1.9, m).a * .0052; }
     void main(){
       vec2 p = vW.xz; vec3 V = vW - cameraPosition; float dist = length(V); V /= dist;
       vec4 sh = abs(p.x) < 64. && p.y > -6. && p.y < 28. ? texture2D(tShd, vec2((p.x + 64.) / 128., (p.y + 6.) / 34.)) : vec4(0.);
+      vec4 bs = abs(p.x) < 40. && p.y > 26. && p.y < 134. ? texture2D(tBas, vec2((p.x + 40.) / 80., (p.y - 26.) / 108.)) : vec4(0.); sh.rg = max(sh.rg, bs.rg);   // the basalt's contact, shade and grit (basalt.js)
       float n0 = texture2D(tNoi, p * .31).r, br = texture2D(tNoi, p * vec2(.013, .023) + .3).r, pat = smoothstep(.42, .58, n0 * .4 + br * .6), pl = texture2D(tNoi, p * vec2(.021, .05) + .2).r + sh.r * .13, s = swash(p.x), en = (n0 - .5) * .5;
-      float water = max(smoothstep(10.5, 2.6, p.y + (br - .5) * 9. + en * 3.), smoothstep(.40, .60, pl) * smoothstep(12., 5., p.y) * .85), damp = smoothstep(.03, .55, water), wet = smoothstep(.40, .88, water);
-      float pool = smoothstep(.60, .635, pl) * smoothstep(9., 5.5, p.y) * smoothstep(1., 4., p.y), sheet = smoothstep(s + .05, s - .5, p.y + en), fl = max(pool, sheet);
+      vec3 dr = vec3(0.); ${SAND.runs.map(q => `run(dr, p, ${num(q)}, n0 - .5);`).join(' ')}
+      float water = max(max(smoothstep(${num(SAND.tide)}, p.y + (br - .5) * 9. + en * 3.), dr.x * mix(.62, .95, n0)), smoothstep(.40, .60, pl) * smoothstep(12., 5., p.y) * .85), damp = smoothstep(.03, .55, water), wet = smoothstep(.40, .88, water);
+      float pool = smoothstep(.60, .635, pl) * smoothstep(9., 5.5, p.y) * smoothstep(1., 4., p.y), sheet = smoothstep(s + .05, s - .5, p.y + en), film = dr.z * smoothstep(.40, .56, texture2D(tNoi, p * vec2(.19, .07)).r) * .85, fl = max(max(pool, film), sheet);
       float e = .02 + dist * .002, h0 = hgt(p, pat); vec3 rp = ripples(p * 1.6); vec2 g = mix(vec2(hgt(p + vec2(e, 0.), pat) - h0, hgt(p + vec2(0., e), pat) - h0) / e * mix(1.15, .13, wet), rp.xy * mix(.05, .3, sheet), fl);
       // the wind's ripples, a hand apart, and broad ones behind them; each let go before it is finer than a pixel
       vec2 wd = vec2(.215, .977); float wa = (texture2D(tNoi, p * .11).r - .5), w1 = dot(p, wd) * 44. + wa * 30. + (texture2D(tNoi, p * .5).r - .5) * 6., w2 = dot(p, wd) * 6.4 + wa * 11. + (texture2D(tNoi, p * .037).r - .5) * 16.;
-      g += wd * (cos(w1) * .30 * smoothstep(9.5, 4.5, dist) + cos(w2) * .17 * smoothstep(34., 13., dist) * smoothstep(1.5, 5., dist)) * (1. - fl) * mix(1., .16, wet) * smoothstep(.25, .55, n0 + .12);
+      g += wd * (cos(w1) * .30 * smoothstep(9.5, 4.5, dist) + cos(w2) * .17 * smoothstep(34., 13., dist) * smoothstep(1.5, 5., dist)) * (1. - fl) * mix(1., .16, wet) * smoothstep(.25, .55, n0 + .12); g.x += dr.y * (1. - fl);
+      // the dunes: the wind packs their backs smooth and pale and leaves the heavy black grit in the hollows between them
+      float hol = 0.; if (p.y > 13.) { float du = dune(p), cr = du * ${(1 / Math.max(SAND.dune, .001)).toFixed(2)}; g += (vec2(dune(p + vec2(.4, 0.)), dune(p + vec2(0., .4))) - du) * 5.5 * (1. - fl); hol = smoothstep(.1, -.6, cr + (n0 - .5) * 1.6) * smoothstep(13., 26., p.y) * (1. - damp); }
       // black volcanic grit: patches of pebbles that stand proud, among sand the water has left smoother here and duller there (owner, 2026-12-22)
-      float peb = 0., near = smoothstep(16., 5., dist) * (1. - fl); if (near > 0.) { vec2 pp = p * .83; float pa = texture2D(tNoi, pp).a, ph = smoothstep(.50, .74, pa), bed = smoothstep(.36, .66, texture2D(tNoi, p * .071 + .6).r) * smoothstep(13., 6., p.y + en * 4.);
+      float peb = 0., near = smoothstep(16., 5., dist) * (1. - fl); if (near > 0.) { vec2 pp = p * .83; float pa = texture2D(tNoi, pp).a, ph = smoothstep(.50, .74, pa), bed = max(smoothstep(.36, .66, texture2D(tNoi, p * .071 + .6).r) * smoothstep(13., 6., p.y + en * 4.), max(bs.b, hol * .55));
         g += (vec2(texture2D(tNoi, pp + vec2(.006, 0.)).a, texture2D(tNoi, pp + vec2(0., .006)).a) - pa) * 4.2 * bed * near * (1. - .6 * wet); peb = ph * bed * near; }
       vec4 fine = loose(p, 2.3, pat); float mott = texture2D(tNoi, p * .19 + .4).r, gr = fine.a * .6 + loose(p, .8, 1. - pat).r * .4;
-      float R = mix(mix(.94, .88, smoothstep(.3, .7, gr)), mix(.12, .22, smoothstep(.35, .65, mott)), wet), s2 = mix(R * R * R * R, .0006 + rp.z * .08, fl);   // roughness: .88 to .94 dry, .12 to .22 where the water has just left (its fourth power is the slopes' spread)
+      float R = mix(mix(${num([SAND.dry[1], SAND.dry[0]])}, smoothstep(.3, .7, gr)), mix(${num(SAND.wet)}, smoothstep(.35, .65, mott)), wet), s2 = mix(R * R * R * R, .0006 + rp.z * .08, fl);   // roughness: SAND.dry, and SAND.wet where the water has just left (its fourth power is the slopes' spread)
       vec3 N = normalize(vec3(-g.x, 1., -g.y)); float c = max(dot(-V, N), .02), F = fresnel(c, s2), shd = 1. - .75 * sh.g * uRise * (1. - uCov);   // the stones' long shadows
-      vec3 al = (.22 + .62 * gr) * mix(vec3(.128, .128, .130), vec3(.106, .110, .116), pat) * (.80 + .45 * br) * mix(1., .34, damp) * (1. - .45 * peb * (1. - wet)) * mix(1., smoothstep(.18, .42, fine.a), .5 * (1. - wet) * near);   // dry sand has pores, dark between the grains
+      vec3 al = (.22 + .62 * gr) * mix(vec3(.128, .128, .130), vec3(.106, .110, .116), pat) * (.80 + .45 * br) * mix(1., .34, damp) * (1.12 - .48 * hol) * (1. - .45 * peb * (1. - wet)) * mix(1., smoothstep(.18, .42, fine.a), .5 * (1. - wet) * near);   // dry sand has pores, dark between the grains
       vec3 col = al * (air(N) + SUNL * uRise * (1. - .95 * uCov) * max(dot(N, uSun), 0.) * shd) * (1. - .8 * sh.r);
       col = col * (1. - F) + (reflected(V, N, s2, .06) + path(V, N, s2, 1.) * mix(.5, 1., fl) * shd) * F * mix(mix(.22, mix(2.6, 1.7, smoothstep(.35, .65, mott)), wet), 1., fl) * (1. - .6 * sh.r);
       // foam: a thin soft lip at the swash's edge, a little lace drawn out behind it, and the line of froth the last one left
@@ -314,20 +334,20 @@ export async function buildShore({THREE, renderer, audio}){
     const TRI = `varying vec3 vN; uniform sampler2D tRoc, tCrg;
       // xyz the slope in the world, w the height, projected from three sides
       vec4 tri(sampler2D t, vec3 p, vec3 b){ vec3 x = texture2D(t, p.zy).xyz, y = texture2D(t, p.xz).xyz, z = texture2D(t, p.xy).xyz; return vec4(vec3(0., x.yx) * b.x + vec3(y.x, 0., y.y) * b.y + vec3(z.xy, 0.) * b.z, dot(vec3(x.z, y.z, z.z), b)); }`;
-    // the hills. (owner, 2026-12-21: "lights flashing" in them.) dry rock does not mirror the sky, so they no longer do; the sun lights only what it can reach (aC.y); and every
+    // the hills, columns of basalt (pipes() in basalt.js). (owner, 2026-12-21: "lights flashing" in them.) dry rock does not mirror the sky, so they no longer do; the sun lights only what it can reach (aC.y); and every
     // grain is let go before it is finer than a pixel, so nothing is left to flicker
-    const hillM = mat(BEACH + TRI + `varying vec2 vC;
+    const hillM = mat(BEACH + TRI + `varying vec4 vC, vK;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard;
-        vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN), b = pow(abs(N0), vec3(4.)); b /= b.x + b.y + b.z; float px = d * .0016, k2 = smoothstep(.9, .2, px), k3 = smoothstep(.3, .06, px);
-        vec4 A = tri(tCrg, vW * .019, b), B = tri(tCrg, vW * .083 + .37, b), D = tri(tCrg, vW * .33 + .71, b); vec3 gr = A.xyz * .040 + B.xyz * .050 * k2 + D.xyz * .050 * k3, N = normalize(N0 - (gr - N0 * dot(gr, N0)));
-        float h = A.w * .45 + mix(.5, B.w, k2) * .33 + mix(.5, D.w, k3) * .22, cr = smoothstep(.18, .58, h), cliff = smoothstep(.80, .50, N0.y);
-        // the beds it was laid down in, tilted; the soft ones darker
-        float bed = dot(vW, vec3(.241, .934, .271)) + (textureLod(tNoi, vW.xz * .004, 1.).r - .5) * 16., lay = texture2D(tNoi, vec2(bed * .013, .31)).r * .62 + texture2D(tNoi, vec2(bed * .047, .72)).r * .38, pat = texture2D(tNoi, vW.xz * .011 + vW.y * .007).r;
-        vec3 al = mix(vec3(.034, .035, .038), vec3(.108, .105, .106), smoothstep(.30, .70, mix(.5, lay, .35 + .65 * cliff) * .7 + h * .3)); al *= mix(vec3(1.), vec3(1.06, .99, .93), smoothstep(.4, .7, pat)) * mix(.55, 1., cr);
-        al = mix(al, mix(vec3(.030, .033, .028), vec3(.058, .058, .046), smoothstep(.35, .65, pat + (h - .5) * .5)), smoothstep(.58, .80, N0.y + (pat - .5) * .35 + (h - .5) * .25) * smoothstep(3., 9., vW.y) * .85);   // turf where it lies flat enough to hold
+        vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN), Tn = vec3(-N0.z, 0., N0.x); float px = d * .0016, k2 = smoothstep(.9, .2, px), cap = step(vK.y, .01), s = vK.z, s2 = fract(s * 37.3), e = min(vK.x, vK.y - vK.x);
+        // one face of one column: a little rounded, streaked down its length, cracked across at uneven steps, a dark joint on both sides. a joint finer than a pixel is spread over it, not dropped
+        vec2 q = cap > .5 ? vW.xz : vec2(vK.x + s * 71., vW.y * .42); vec3 A = texture2D(tCrg, q * .085).xyz, B = texture2D(tCrg, q * .31 + s).xyz; float h = A.z * .6 + mix(.5, B.z, k2) * .4;
+        vec3 N = normalize(N0 + (Tn * ((vK.x / max(vK.y, .01) - .5) * .5 * smoothstep(1.4, .5, px) - (A.x * .10 + B.x * .08 * k2)) - vec3(0., A.y * .08 + B.y * .06 * k2, 0.)) * (1. - cap));
+        float wj = max(.16, px), joint = .16 / wj * smoothstep(wj * 1.6, 0., e) * (1. - cap), sp = mix(2.2, 6., s2), f = fract(vW.y / sp + s * 9.), wc = max(.10, px), crack = .10 / wc * smoothstep(wc * 1.6, 0., min(f, 1. - f) * sp) * (1. - cap);
+        float pat = texture2D(tNoi, vW.xz * .011 + vW.y * .007).r; vec3 al = mix(vec3(.056, .062, .072), vec3(.140, .150, .168), smoothstep(.22, .72, h)) * (.50 + 1.0 * s) * mix(vec3(1.), vec3(1.07, .99, .92), smoothstep(.4, .7, pat)) * (1. - .78 * joint) * (1. - .25 * crack);
+        float top = (1. - vC.z) * vC.w * 25.; al = mix(al * (1. + .9 * smoothstep(2.4, 0., top) * (1. - cap)), vec3(.092, .088, .062), smoothstep(1.7, .3, top + (h - .5) * 2.) * smoothstep(.46, .58, pat) * .8);   // the broken rims are paler, and dry grass hangs over some
         float wet = 1. - smoothstep(.8, 5.5, vW.y + (h - .5) * 5.); al *= mix(1., .42, wet);
         // light: the open sky, brighter from the sea; what the bright water throws back; the sun where it reaches
-        float ao = vC.x * vC.x * (.6 + .4 * vC.x), el = asin(clamp(uSun.y, -1., 1.));
+        float ao = vC.x * vC.x * (.6 + .4 * vC.x) * mix(mix(.26, 1., smoothstep(-.5, 13., vW.y - vK.w)), 1., cap), el = asin(clamp(uSun.y, -1., 1.));
         vec3 li = air(N) * ao + vec3(.040, .022, .022) * uRise * max(-N.y * .5 + .5, 0.) * exp(-vW.y * .035) * vC.x;
         li += SUNL * uRise * (1. - .97 * uCov) * mix(max(dot(N, uSun), 0.), max(dot(N0, uSun) * .5 + .10, 0.), smoothstep(.22, .55, px)) * smoothstep(-.02, .22, dot(N0, uSun)) * smoothstep(vC.y - .05, vC.y + .06, el);
         vec3 col = al * li; col = mix(col, foamC() * .7, smoothstep(2.4, .3, vW.y + 2.2 * (texture2D(tNoi, vW.xz * .016 + vec2(0., uT * .003)).r - .35)) * .45);   // surf round its foot
@@ -337,7 +357,7 @@ export async function buildShore({THREE, renderer, audio}){
         float low = exp(-max(vW.y, 0.) * mix(.075, .030, smoothstep(120., 420., d))) * smoothstep(40., 230., d) * (.62 + .6 * textureLod(tNoi, vec2(wx * 1.3 + uT * .0008, vW.y * .006), 2.).r);
         float sheet = 1. - (1. - .45 * exp(-pow((vW.y - 2. - 26. * wa) / 7., 2.)) * smoothstep(90., 220., d)) * (1. - .36 * exp(-pow((vW.y - 16. - 44. * wb) / 9., 2.)) * smoothstep(190., 330., d));
         float hz = 1. - (1. - min(low, .97)) * (1. - far(d) * mix(1., .72, smoothstep(0., 100., vW.y))) * (1. - sheet * smoothstep(.22, .55, tear));
-        gl_FragColor = vec4(dith(mix(col, murk(V, max(V.y, .035), .05), hz)), 1.); }`, {side: THREE.DoubleSide, vertexShader: `attribute vec2 aC; varying vec3 vW, vN; varying vec2 vC; void main(){ vW = position; vN = normal; vC = aC; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`});
+        gl_FragColor = vec4(dith(mix(col, murk(V, max(V.y, .035), .05), hz)), 1.); }`, {side: THREE.DoubleSide, vertexShader: `attribute vec4 aC, aK; varying vec3 vW, vN; varying vec4 vC, vK; void main(){ vW = position; vN = normal; vC = aC; vK = aK; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`});
     // the stones, instanced (vK: a stone's size)
     const landM = mat(BEACH + TRI + `varying float vK;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard;
@@ -360,8 +380,11 @@ export async function buildShore({THREE, renderer, audio}){
       #endif
         vec4 w = M * vec4(position, 1.); vW = w.xyz; vN = mat3(M) * (normal / vec3(dot(M[0].xyz, M[0].xyz), dot(M[1].xyz, M[1].xyz), dot(M[2].xyz, M[2].xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`});
     const add = m => { m.frustumCulled = false; m.layers.enable(1); scene.add(m); };   // layer 1: what the water mirrors
-    for (const g of HILLS) add(new THREE.Mesh(g, hillM));
-    await rest(); const LOW = await dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, landM, stone, rest}); Object.assign(scene.userData, {landM, stone}); await rest();
+    // the hills round the bay: the part behind the beach stands 60 m farther back, to make room for the longer walk; what is seen from the dial, toward the sea and to both sides, stays
+    { const g = HILLS.at(-1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), k = st(20, 90, z); if (k) p.setXYZ(i, p.getX(i), p.getY(i) + .6 * k, z + 60 * k); } g.computeVertexNormals(); }
+    for (const g of HILLS) { add(new THREE.Mesh(pipes(THREE, g, vn), hillM)); await rest(); }
+    await rest(); const {tufts, stamp} = await basalt({THREE, scene, mat, BEACH, U, sandY, vn, rest}); await rest();
+    const LOW = await dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, landM, stone, rest, tufts, wall: (x, z) => near(x, z).e < .15, part: BASALT.low, haze: SAND.mist}); stamp(LOW.filter(q => q[1] > 28).map(([x, z, R]) => [x, z, R - .3])); Object.assign(scene.userData, {landM, stone}); await rest();
     const inst = (L, geos) => geos.forEach((g, i) => { const M = L.filter((_, k) => k % geos.length === i), im = new THREE.InstancedMesh(g, landM, M.length); M.forEach((m, k) => im.setMatrixAt(k, m)); add(im); });
     const big = []; for (let i = 1; i < 6; i++) { big.push(stone(i, 16)); await rest(); } inst(BIG, big); inst(SMALL, [1, 3, 4].map(i => stone(i, 3)));
     // the stones' contact with the sand (red) and the shadow the low sun draws from each up the beach (green), seen from above
@@ -384,7 +407,7 @@ export async function buildShore({THREE, renderer, audio}){
   thread.position.set(SPAWN.x, 22.8 + sandY(SPAWN.x, SPAWN.z + 6), SPAWN.z + 6); scene.add(thread);
 
   // where you can walk: the beach, down to ankle-deep water, not through the boulders
-  const free = (x, z) => Math.abs(x) < 60 && z > -2.5 && z < SPAWN.z + 4 && !ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2]);
+  const free = (x, z) => Math.abs(x) < 60 && z > -2.5 && z < SPAWN.z + 4 && !inWall(x, z) && !ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2]);
   const floorY = sandY;
 
   // the sound: a soft surf, swelling with the swash (filtered noise; no impacts)
@@ -444,7 +467,11 @@ export async function buildShore({THREE, renderer, audio}){
     const dist = U.uMoon.value.angleTo(sun); U.uCov.value = Math.max(0, 1 - dist / (2 * RAD * 1.015)); U.uTot.value = ss(.9, 1, U.uCov.value); }
   set(0); await warm(cloudM, pano[0]); allClouds();
 
-  function update(t, dt){ U.uT.value = t; if (ST.at == null) return; ST.age += dt; set(Math.max(ST.k, Math.min(ST.k + dt * ST.sc, ST.hold)));
+  // the low tier draws fewer of the small things (BASALT.low); each list has what stands by the way first, so it is the far ones that go
+  const SCAT = []; scene.traverse(o => { if (o.userData.low) SCAT.push(o); }); let isLow = null;
+  const thin = () => { const l = low(); if (l !== isLow) { isLow = l; for (const o of SCAT) o.count = l ? o.userData.low : o.userData.full; } };
+  // real: the seconds that really passed. age keeps to them, slow frames or not, because the song does
+  function update(t, dt, real = dt){ U.uT.value = t; thin(); if (ST.at == null) return; ST.age += real; set(Math.max(ST.k, Math.min(ST.k + dt * ST.sc, ST.hold)));
     const G = ECLIPSE.surge, q = U.uStr.value = ST.strain; pics(t);
     shake.x = G.shake * q * q * (Math.sin(t * 33) + Math.sin(t * 47.3 + 1)) * .5; shake.y = G.shake * q * q * (Math.sin(t * 37.7 + 2) + Math.sin(t * 53.1)) * .5;   // a tremble, not a blow
     thread.material.uniforms.uK.value = 1 - ss(2, 12.5, ST.age); thread.visible = ST.age < 12.5;
@@ -452,5 +479,5 @@ export async function buildShore({THREE, renderer, audio}){
   function enter(){ ST.at = ST.age = 0; set(ST.from); allClouds(); surf(); if (ST.from) fetchPics(); }
   const pictures = {start: () => PIC.i < 0 && PIC.ready && (showPic(0), true), prime: primePics, get on(){ return PIC.i >= 0 && !PIC.over; }, set onStart(f){ PIC.onStart = f; }, PIC};
 
-  return {scene, free, floorY, update, enter, SPAWN, ROCKS, ST, U, shake, pictures, roar: () => voice(PIC.surge, ECLIPSE.surge.sound, SND.out), go: k => { set(ST.k = k); allClouds(); }};
+  return {scene, free, floorY, update, enter, song: {after: ECLIPSE.time.song, ...ECLIPSE.song}, SPAWN, ROCKS, ST, U, shake, pictures, roar: () => voice(PIC.surge, ECLIPSE.surge.sound, SND.out), go: k => { set(ST.k = k); allClouds(); }};
 }
