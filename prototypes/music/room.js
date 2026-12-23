@@ -77,7 +77,8 @@ export async function buildRoom(ctx){   // ctx also: TURN: the point the dock is
   // the wall between: open on the Vault's door (prototypes/vault/vault.js: half width 1.45, top 4.4; its leaves close it until the riff is fixed) and on the passage behind the stage.
   // from the dock the door is walled up, and the wall goes on to the shaft's corners
   const DW = 1.45, DT = 4.4, wall = (B, x0, x1, y0, y1, z = ZB - .03) => put_(B, 'conc', X(x0), X(x1), y0, y1, z, QUAY);
-  wall(boxes, DW, 22.2, -.4, H + 1); wall(boxes, BX[1], -DW, -.4, H + 1); wall(boxes, -22.2, BX[0], -.4, H + 1); wall(boxes, BX[0], BX[1], BTOP, H + 1); wall(boxes, -DW, DW, DT, H + 1);
+  wall(boxes, DW, 22.2, -.4, H + 1); wall(boxes, BX[1] + .05, -DW, -.4, H + 1); wall(boxes, -22.2, BX[0] - .05, -.4, H + 1); wall(boxes, BX[0] - .05, BX[1] + .05, BTOP + .1, H + 1);   // round the passage it stays behind the brick and the wooden frame: in one plane with them it showed through
+  wall(boxes, -DW, DW, DT, H + 1);
   wall(dock, -DW, DW, -.4, DT, QUAY + .3); wall(dock, DX - HW - 1.2, -22.2, -.4, H + 1);
   for (const [B, parent] of [[boxes, S], [dock, D]]) for (const k in B) { const L = B[k], im = new THREE.InstancedMesh(instGeo('box', L.map((_, i) => (i * .618) % 1), L.flatMap(() => [0, 0, 0, 0])), MATS[k], L.length), m = new THREE.Matrix4();
     L.forEach((b, i) => im.setMatrixAt(i, m.compose(V3(b[0], b[1], b[2]), new THREE.Quaternion(), V3(b[3], b[4], b[5])))); im.receiveShadow = true; parent.add(im); }

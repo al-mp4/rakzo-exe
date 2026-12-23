@@ -651,13 +651,14 @@ blk('concrete', 0, 7.925, 20, 5, 7.85, 8, 0, 0, 0, .37);
 // ---- the walkway: polished stone over the drop, no rails ----
 blk('cause', 0, -.8, -41.75, 4, 1.6, 115.5);   // ends at the slab's edge (it used to run 4.5 m onto the docked slab's deck)
 R();   // was the terminal platform; it is the transport slab now (THE PASSAGE). the draw is kept so every later random draw is unchanged
-blk('stone', -3.1, -.8, -22, 2.6, 1.6, 2.6);
+blk('stone', -3.1, -.8, -22, 2.2, 1.6, 2.6);   // from the causeway's edge to the platform's, and not into them: their tops are one plane
 blk('concrete', -8, -.8, -22, 7.6, 1.6, 7.6);
 [2, -20, -40, -60].forEach(z => { blk('concrete', 0, -82, z, 3.4, 162, 3.4); blk('metal', 0, -2.2, z, 5, 1.2, 4.6); });
 blk('concrete', -8, -82, -22, 4.4, 162, 4.4); blk('concrete', 0, -82.725, -104, 5, 160.55, 5);   // the slab's pier: its head sits under the slab model's keel
 R(); R(); R();   // was a gate of three steel bars across the causeway, its posts beside it over nothing (owner, 2026-12-23: "floating in the air ... delete it completely")
 // the lectern under the starburst: where the note lies
-blk('metal', -8, .5, -22, .7, 1, .7);
+blk('metal', -8, .42, -22, .7, .84, .7);
+blk('metal', -8.035, .864, -22, .54, .28, .6, 0, 0, -.32, .5);   // its neck, tilted like the desk it carries: the post used to come up through the desk and the page. its seed given, like the lintel's
 blk('metal', -7.98, 1.03, -22, .95, .07, .8, 0, 0, -.32);
 // ---- overhead: beams spanning the atrium, some broken, and one monolith hanging with nothing holding it ----
 function beam(y, z, broken, kind = 'concrete'){
@@ -756,6 +757,12 @@ for (const b of FACADE) { if (R() > .04 || b.s.x * b.s.y * b.s.z > 160) continue
 // nothing stands where the ring's blocks rise, drift and turn (owner, 2026-12-21: "the boulders are passing through the pillars"): whole columns go, crowns and all
 for (let i = B.length - 1; i >= 0; i--) { const b = B[i]; if (b.kind !== 'tower' && b.kind !== 'far') continue; const c = Math.abs(Math.cos(b.r.y)), n = Math.abs(Math.sin(b.r.y)), ex = (b.s.x * c + b.s.z * n) / 2, ez = (b.s.x * n + b.s.z * c) / 2;
   if (Math.abs(b.p.x) - ex < 230 && b.p.z + ez > -470 && b.p.z - ez < -338) B.splice(i, 1); }
+// two upright blocks with a face in one plane flicker where they overlap (owner, 2026-12-23): of each such pair the smaller gives way by 15 mm, and by as much again under a third
+{ const ax = ['x', 'y', 'z'], G = new Map();
+  for (const b of B) if (b.shape === 'box' && !b.r.x && !b.r.y && !b.r.z) ax.forEach((k, n) => { const u = ax[(n + 1) % 3], v = ax[(n + 2) % 3]; for (const s of [-1, 1]) { const key = k + s + Math.round((b.p[k] + s * b.s[k] / 2 + .0037) / .01); if (!G.has(key)) G.set(key, []);
+    G.get(key).push({b, k, s, u0: b.p[u] - b.s[u] / 2 + .01, u1: b.p[u] + b.s[u] / 2 - .01, v0: b.p[v] - b.s[v] / 2 + .01, v1: b.p[v] + b.s[v] / 2 - .01, area: b.s[u] * b.s[v], n: 0}); } });
+  for (const L of G.values()) { L.sort((a, b) => b.area - a.area); for (let i = 1; i < L.length; i++) { const f = L[i]; for (let j = 0; j < i; j++) { const o = L[j]; if (o.n >= f.n && o.u0 < f.u1 && o.u1 > f.u0 && o.v0 < f.v1 && o.v1 > f.v0) f.n = o.n + 1; }
+    if (f.n) { const d = Math.min(.015 * f.n, f.b.s[f.k] * .3); f.b.s[f.k] -= d; f.b.p[f.k] -= f.s * d / 2; } } } }
 buildKit();
 
 /* =====================================================================================
@@ -1439,7 +1446,7 @@ const env2 = (e, a0, a1, b0, b1) => sstep(a0, a1, e) * (1 - sstep(b0, b1, e));
 const ALIGN = {t0: null, on: false, e: -1, cells: null, mono: null, tick: -1, fired: false,
   go(e = 0){ if (!this.cells) alignCapture(); this.t0 = clock - e; this.on = true; this.fired = e > A_FIRE; this.pose = true; }};
 function alignCapture(){   // the rest pose, taken when the event starts (after any quiet nudges): the event returns exactly to it
-  ALIGN.cells = FACADE.filter(b => b.s.x === 7 && Math.abs(b.p.x) > 38 && b.p.z > -80 && b.p.z < 16 && b.p.y > -50 && b.p.y < 100).map(b => {
+  ALIGN.cells = FACADE.filter(b => b.s.x > 6.9 && b.s.x <= 7 && Math.abs(b.p.x) > 38 && b.p.z > -80 && b.p.z < 16 && b.p.y > -50 && b.p.y < 100).map(b => {
     const side = Math.sign(b.p.x), zc = 16 - 7.2 * (Math.floor((16 - b.p.z) / 7.2) + .5);
     return {b, p0: b.p.clone(), ry0: b.r.y, side, zc, piv: V3(side * W, 0, zc), d0: b.p.distanceTo(LECT), delay: Math.abs(zc - LECT.z) / 6, out: .6 + 2.8 * (16 - zc) / 96}; });
   ALIGN.mono = MONOS.map(b => ({b, ry0: b.r.y, delay: Math.abs(b.p.z - LECT.z) / 6 + (b.p.y + 36) / 96 * 2}));
