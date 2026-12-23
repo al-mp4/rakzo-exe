@@ -1,11 +1,28 @@
-// THE BEACH OF TRUTH's task (owner, 2026-12-21: "you needed to make the eclipse happen and when it happens stars form the last digit"): 0, the moon
-// dial, is the game's. the three earlier prototypes (owner, 2026-12-18) stay behind ?task=1|2|3. each holds the eclipse short of totality (SHORE.ST.hold)
-// until it is solved
-//   0 the moon dial: a dark stone with the sky drawn on its face in light. put your hands on it and the moon is yours to move; bring it over the sun
+// THE BEACH OF TRUTH's task: 0, the moon dial, is the game's (owner, 2026-12-23: the eclipse is almost total as you arrive, and you push it back; the stars then form the last digit, as before).
+// the three earlier prototypes (owner, 2026-12-18) stay behind ?task=1|2|3: each holds the eclipse short of totality (SHORE.ST.hold) until it is solved
+//   0 the moon dial: a dark stone with the sky drawn on its face in light. put your hands on it and the moon is yours to push; get it off the sun. all its numbers: ECLIPSE, at the top of shore.js
 //   1 the tide organ: eight stones in the shallows. the sea plays a phrase on them; play it back on A S D F G H J K
 //   2 the signal: a receiver on the sand, listening. send it the link to the old San Andreas video
 //   3 the writing in the sand: the program the beach runs is written above the waterline, and it has a bug: the moon goes the wrong way
 import {piano, hall} from '../music/synth.js';
+import {ECLIPSE} from './shore.js';
+
+// one step of the pushing, nothing but numbers. M: the moon {x, y from the sun's middle, vx, vy, t}; ax, ay: which way the hands push; near: the nearest it may come; drag: the surge's pull; stall: how far it may go for now
+export function stepMoon(M, dt, ax, ay, near, drag = 0, stall = 1, E = ECLIPSE){ const cl = x => Math.max(0, Math.min(1, x)), so = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const ez = E.mercy.by ** Math.max(0, (M.n || 0) - E.mercy.after);   // after many surges all of it grows lighter
+  M.t += dt; const a = M.dir = E.dir + E.sway * ez * Math.sin(M.t * 6.2832 / E.turn), cx = Math.cos(a), cy = Math.sin(a), d = Math.hypot(M.x, M.y) || 1e-6, n = Math.hypot(ax, ay) || 1, f = Math.exp(-dt * E.heavy);
+  M.way = cl((M.x * cx + M.y * cy - E.closest) / (E.out - E.closest)); M.side = Math.abs(M.y * cx - M.x * cy);
+  const pull = ez * (E.pull[0] + (E.pull[1] - E.pull[0]) * M.way + E.off * so(E.lane, E.lane * 2.5, M.side) + drag) + 3 * E.push * so(stall - .12, stall + .08, stall < 1 ? M.way : 0);
+  M.vx = (M.vx + (ax / n * E.push - M.x / d * pull) * dt) * f; M.vy = (M.vy + (ay / n * E.push - M.y / d * pull) * dt) * f; M.x += M.vx * dt; M.y += M.vy * dt;
+  const r = Math.hypot(M.x, M.y) || 1e-6; if (r < near) { M.x *= near / r; M.y *= near / r; const v = (M.vx * M.x + M.vy * M.y) / near; if (v < 0) { M.vx -= v * M.x / near; M.vy -= v * M.y / near; } }   // it rests there, and slides round
+  if (r > .5) { M.x *= .5 / r; M.y *= .5 / r; M.vx = M.vy = 0; }
+  M.gap = Math.hypot(M.x - E.out * cx, M.y - E.out * cy); M.in = M.gap < E.fit / ez ? M.in + dt : Math.max(0, M.in - dt * 2); return M.in > E.keep; }
+// the surges. S {ht: seconds the hands have been on, at: when the next may come, n: how many, t0}; gives back how hard it pulls, and puts the strain (what you see and hear) in S.k
+export function stepSurge(S, dt, held, way, E = ECLIPSE){ const G = E.surge; if (held) S.ht += dt; S.began = false;
+  if (S.t0 == null && held && S.ht >= S.at && way > G.from) { S.t0 = 0; S.n++; S.began = true; } if (S.t0 == null) { S.k = 0; return 0; }
+  S.t0 += dt; const u = S.t0, w = Math.min(1, u / G.warn), o = Math.max(0, Math.min(1, (u - G.warn - G.last) / G.fade)); S.k = w * w * (3 - 2 * w) * (1 - o * o * (3 - 2 * o));
+  if (o >= 1) { S.t0 = null; S.k = 0; S.at = S.ht + G.every[0] + (G.every[1] - G.every[0]) * Math.random(); return 0; }
+  return u < G.warn ? 0 : G.pull * G.tire ** (S.n - 1) * (1 - o); }
 
 // the last of the four numbers, written in the stars. it is what the original game gives last (its loader, "build 4"); change it here if the real lock differs
 export const LAST_DIGIT = 4;
@@ -16,6 +33,7 @@ const STROKES = ['3,0 1,1 0,3 0,7 1,9 3,10 5,9 6,7 6,3 5,1 3,0', '1,2 3,0 3,10',
 const CSS = `
 #panel.low{align-items:end;padding:0 0 9vh;justify-items:center;background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,0) 45%)}
 #panel.low .in{max-width:none;text-align:center}
+@media (max-height:480px){#panel.low{padding-bottom:2vh}#panel.low .src{display:none}#panel.low .tk-keys{margin:0}#panel.low .tk-msg{margin-top:5px}#panel.low .x{margin-top:4px}}
 .tk-keys{display:flex;gap:10px;justify-content:center;margin:18px 0 4px}
 .tk-keys span{width:46px;padding:14px 0 10px;border:1px solid rgba(255,255,255,.14);font:12px var(--mono);color:var(--mute);transition:all .25s}
 .tk-keys span.on{border-color:rgba(255,255,255,.7);color:#fff;background:rgba(255,255,255,.08)}
@@ -48,27 +66,36 @@ export function buildTask(n, ctx){
   return {ST, targets: T.targets, update: T.update, test: T.test, done};
 
   // ---- 0. THE MOON DIAL ----------------------------------------------------------------------------------------------------------
-  // the sun comes up by itself; the moon hangs to its left and waits. on the stone's sloping face the sky is drawn small: a ring of light for the sun, a
-  // dark disk for the moon, always where they really are. the moon is heavy: it gathers way and glides on; near the sun the two draw together. hold it
-  // over the sun and it locks, the ring burns, and over the next seconds stars come out, and some of them leave their places and form the number
+  // the moon has all but covered the sun, and it draws nearer. put your hands on the stone and push it off, out along a thread of light to an empty ring that hangs beside the sun and swings slowly; hold it there and
+  // it lets go. it is heavy, the sun draws it back, more so off the thread, and every few seconds it surges and is stronger than you. half way out the sky begins to show you things. when it is stopped the stars come
+  // out, and some of them leave their places and form the number
   function moonDial(){
-    const X = 1.5, Z = 3.3, Y = SHORE.floorY(X, Z), H = 1.02, R0 = .1, HOME = [-.6, .27];
-    const M = {x: HOME[0], y: HOME[1], vx: 0, vy: 0, held: false, near: 0, lock: null, k: 0, keys: {}, told: false, face: 0};
-    SHORE.ST.moon = [M.x, M.y];
+    const X = 1.5, Z = 3.3, Y = SHORE.floorY(X, Z), H = 1.02, HOME = [-.6, .27], E = ECLIPSE;
+    const M = {x: E.arrive * Math.cos(E.dir), y: E.arrive * Math.sin(E.dir), vx: 0, vy: 0, t: 0, in: 0, way: 0, dir: E.dir, held: false, lock: null, k: 0, keys: {}, told: false, face: 0}, S = {ht: 0, at: E.surge.first, n: 0, t0: null, k: 0};
+    SHORE.ST.moon = [M.x, M.y]; SHORE.ST.from = 52;
     // the stone: one of the beach's boulders, its top cut to a slope that faces you
     const g = scene.userData.stone(9, 18), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * .62, z = p.getZ(i) * .52; p.setXYZ(i, x, Math.min(p.getY(i) * 1.25 + .35, H - z * .62), z); }
     g.computeVertexNormals(); const body = new THREE.InstancedMesh(g, scene.userData.landM, 1); body.setMatrixAt(0, new THREE.Matrix4().makeRotationY(.12).setPosition(X, Y, Z)); body.frustumCulled = false; body.layers.enable(1); scene.add(body);
     SHORE.ROCKS.push([X, Z, .85]);   // solid, like the others
     // its face: the sun's ring, the moon, and a faint track of where the moon has been let go
-    const fm = new THREE.ShaderMaterial({transparent: true, depthWrite: false, fog: false, uniforms: {uM: {value: new THREE.Vector2()}, uK: {value: 0}, uH: {value: 0}, uT: {value: 0}, uE: {value: 0}},
+    const fm = new THREE.ShaderMaterial({transparent: true, depthWrite: false, fog: false, uniforms: {uM: {value: new THREE.Vector2()}, uK: {value: 0}, uH: {value: 0}, uT: {value: 0}, uE: {value: 0}, uG: {value: new THREE.Vector2()}},
       vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform vec2 uM;uniform float uK,uH,uT,uE;varying vec2 vU;
+      fragmentShader: `uniform vec2 uM,uG;uniform float uK,uH,uT,uE;varying vec2 vU;
         void main(){vec2 p=(vU-vec2(.66,.42))*vec2(1.,.62)*1.3;float s=length(p),m=length(p-uM),px=.0035;   // the same radians as the sky
-          float sun=exp(-abs(s-.1)/px)*1.5+exp(-abs(s-.1)*38.)*.22,disk=smoothstep(.1,.094,s)*.5*(1.-uE);
+          float sun=exp(-abs(s-.1)/px)*1.5+exp(-abs(s-.1)*38.)*.22,disk=smoothstep(.1,.094,s)*.5;
           float cut=smoothstep(.1015,.0955,m),edge=exp(-abs(m-.1)/px)*(.55+.9*uH+.25*sin(uT*1.7)*(1.-uH));
-          vec3 c=vec3(1.9,.72,.2)*(sun+disk)*(1.-cut*.96)+vec3(1.25,1.2,1.15)*edge*(1.-uE)+vec3(2.6,.5,.12)*exp(-max(s-.1,0.)*26.)*step(.1,s)*uE;
+          vec3 c=vec3(1.9,.72,.2)*(sun+disk)*(1.-cut*.96)+vec3(1.25,1.2,1.15)*edge+vec3(.55,.62,.72)*exp(-abs(length(p-uG)-.1)/px)*.8*uE;   // the empty ring
           gl_FragColor=vec4(c*uK,clamp(max(c.r,cut*.9)*uK*1.2,0.,.92));}`});
     const face = new THREE.Mesh(new THREE.PlaneGeometry(.66, .5), fm); face.position.set(X, Y + H + .012, Z); face.rotation.set(-Math.PI / 2 + Math.atan(.62), 0, 0); face.rotation.order = 'YXZ'; face.rotation.y = .12; face.renderOrder = 2; scene.add(face);
+    // the way out, in the sky while your hands are on the stone: a thread of light from the sun, and at its end the empty ring the moon has to fill. laid out in the moon's own measure, right of and above the sun
+    const gm = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: {uSun: SHORE.U.uSun, uG: fm.uniforms.uG, uM: fm.uniforms.uM, uK: {value: 0}, uI: {value: 0}, uS: SHORE.U.uStr, uT: {value: 0}},
+      vertexShader: 'uniform vec3 uSun;varying vec2 vP;void main(){vP=position.xy;vec3 r=vec3(1.,0.,0.),u=normalize(cross(r,uSun));gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+normalize(uSun+r*vP.x+u*vP.y)*3000.,1.);}',
+      fragmentShader: `uniform vec2 uG,uM;uniform float uK,uI,uS,uT;varying vec2 vP;
+        void main(){vec2 g=normalize(uG),q=vP-uG;float w=max(fwidth(vP.x)*1.1,.0011),l=length(q),along=dot(vP,g),side=abs(vP.y*g.x-vP.x*g.y),moon=smoothstep(.100,.103,length(vP-uM));
+          float ring=exp(-pow((l-.1015)/w,2.))*(.62+.38*sin(atan(q.y,q.x)*24.+uT*.5))+exp(-abs(l-.1015)*70.)*.10;
+          float line=exp(-pow(side/w,2.))*smoothstep(.09,.13,along)*smoothstep(.1015,.106,l)*step(along,length(uG))*(.45+.55*sin(along*260.+uT*2.6))*moon;
+          vec3 c=mix(vec3(.50,.56,.66),vec3(1.5,.62,.34),uI)*(ring*(.55+1.1*uI)+line*.7);gl_FragColor=vec4(c*uK*(1.-.55*uS),1.);}`});
+    const guide = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 16, 16), gm); guide.frustumCulled = false; guide.visible = false; guide.renderOrder = -.6; scene.add(guide);
     // the stars: scattered over the upper sky; the last DN of them have a second place, on the digit's strokes
     const N = 1500, DN = 46, D0 = new THREE.Vector3(0, Math.sin(.2 + .43), -Math.cos(.2 + .43)), a = new Float32Array(N * 3), b = new Float32Array(N * 3), s = new Float32Array(N * 3); let sd = 41; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     // DN places evenly along the digit's strokes, a little loose, the way real constellations are; each corner is a bright one
@@ -90,26 +117,32 @@ export function buildTask(n, ctx){
     const KEY = {a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0], w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1]};
     const press = (k, on) => { if (!KEY[k]) return; M.keys[k] = on; const el = document.getElementById('md-' + ({arrowleft: 'a', arrowright: 'd', arrowup: 'w', arrowdown: 's'}[k] || k)); if (el) el.classList.toggle('on', on); };
     const kd = e => press(e.key.toLowerCase(), true), ku = e => press(e.key.toLowerCase(), false), drop = () => { for (const k in M.keys) press(k, false); };
-    function open(){ ui.openPanel(`<div class="src">the moon dial</div><div class="tk-keys md">${[['a', '←'], ['w', '↑'], ['s', '↓'], ['d', '→']].map(([k, t]) => `<span id="md-${k}">${k} ${t}</span>`).join('')}</div>
-      <div class="tk-msg md" id="tk-msg">the moon is heavy. bring it over the sun.</div><div class="x">${ui.closeHint()}</div>`, () => { $('#panel').classList.add('low'); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', drop); M.held = true; M.face = 1;
+    const SAY = {push: 'it is closing over the sun. push it off, out to the empty ring.', surge: 'it is stronger than you. hold on.', back: 'push it back.', sky: 'the sky remembers.', keep: 'hold it there.', done: 'there. it lets the sun go.'};
+    const tell = k => { const m = document.getElementById('tk-msg'); if (m && m.textContent !== SAY[k]) m.textContent = SAY[k]; };
+    function open(){ SHORE.pictures.prime(); ui.openPanel(`<div class="src">the moon dial</div><div class="tk-keys md">${[['a', '←'], ['w', '↑'], ['s', '↓'], ['d', '→']].map(([k, t]) => `<span id="md-${k}">${k} ${t}</span>`).join('')}</div>
+      <div class="tk-msg md" id="tk-msg">${SAY.push}</div><div class="x">${ui.closeHint()}</div>`, () => { $('#panel').classList.add('low'); addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', drop); M.held = true; M.face = 1;
         for (const k of 'awsd') { const sp = $('#md-' + k); guard(sp); sp.addEventListener('pointerdown', e => { try { sp.setPointerCapture(e.pointerId); } catch (_) {} press(k, true); }); for (const n of ['pointerup', 'pointercancel']) sp.addEventListener(n, () => press(k, false)); } });   // mouse and touch
       ui.onClose(() => { $('#panel').classList.remove('low'); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', drop); drop(); M.held = false; M.face = 0; }); }
-    const chord = () => { const b = bus(); if (b) [[38, 0], [50, .5], [57, 1.1], [62, 1.9], [65, 3], [69, 4.4], [76, 6.2], [74, 8.4]].forEach(([m, t]) => piano(b.AC, b.in, m, b.AC.currentTime + .1 + t, {vel: .42, len: 6})); };
     const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    return {hold: 57, targets: [{pos: new THREE.Vector3(X, Y + H, Z), reach: 2.4, label: 'put your hands on the stone', go: open, on: () => SHORE.ST.k > 46 && M.lock == null}],
-      update(t, dt){ const up = ss(40, 50, SHORE.ST.k); if (up > .9 && !M.told) { M.told = true; ui.say && ui.say('the moon is not coming by itself.'); }
+    let song = 1; const duck = (k, sec) => { if (k !== song) { song = k; ui.duck && ui.duck(k, sec); } };   // the song gives way to a surge and to the sky, and comes back
+    SHORE.pictures.onStart = () => { S.at = S.ht; };   // each picture comes with a surge
+    return {hold: 57, targets: [{pos: new THREE.Vector3(X, Y + H, Z), reach: 2.4, label: 'put your hands on the stone', go: open, on: () => M.lock == null}],
+      update(t, dt){ const pics = SHORE.pictures, ST = SHORE.ST; if (ST.age > E.hint && !M.told) { M.told = true; if (!M.held && !S.ht) ui.say && ui.say('the moon is closing over the sun. do not let it.'); }
         if (M.lock == null) { let ax = 0, ay = 0; if (M.held) for (const k in M.keys) if (M.keys[k]) { ax += KEY[k][0]; ay += KEY[k][1]; }
-          const d = Math.hypot(M.x, M.y), n = Math.hypot(ax, ay) || 1, pull = d < .085 ? 1.5 : 0, f = Math.exp(-dt * (d < .085 ? 2.2 : 1.15));
-          M.vx = (M.vx + (ax / n * .2 - M.x * pull) * dt) * f; M.vy = (M.vy + (ay / n * .2 - M.y * pull) * dt) * f;
-          M.x = Math.max(-.85, Math.min(.7, M.x + M.vx * dt)); M.y = Math.max(-.16, Math.min(.5, M.y + M.vy * dt)); if (M.x === -.85 || M.x === .7) M.vx = 0; if (M.y === -.16 || M.y === .5) M.vy = 0;
-          M.near = d < .013 && Math.hypot(M.vx, M.vy) < .03 ? M.near + dt : 0; if (M.near > .7) { M.lock = t; done(); chord(); const m = $('#tk-msg'); if (m) m.textContent = 'there.'; setTimeout(() => M.held && ui.closePanel(), 2200); }
-        } else { const f = Math.exp(-dt * 2); M.x *= f; M.y *= f; }
-        SHORE.ST.moon[0] = M.x; SHORE.ST.moon[1] = M.y; M.k += ((M.held && M.lock == null ? 1 : 0) - M.k) * (1 - Math.exp(-dt * 2.5)); SHORE.U.uHand.value = M.k;
-        const e = M.lock == null ? 0 : t - M.lock; if (M.face) ui.face && ui.face(0, .24, 1 - Math.exp(-dt * 2)); else if (e > 0 && e < 7) ui.face && ui.face(0, .42, 1 - Math.exp(-dt * .9));   // your eyes go to the sky, then up to the stars
-        fm.uniforms.uM.value.set(M.x, M.y); fm.uniforms.uK.value = up * (M.lock == null ? .8 + .2 * M.k : .8); fm.uniforms.uH.value = M.k; fm.uniforms.uT.value = t; fm.uniforms.uE.value = SHORE.U.uTot.value;
+          if (pics.on && S.t0 == null && S.at > S.ht) S.at = Infinity; else if (!pics.on && S.at === Infinity) S.at = S.ht + 2.5;   // while they show, no others; one more after the last
+          const drag = stepSurge(S, dt, M.held, M.way), won = stepMoon(M, dt, ax, ay, E.arrive + (E.closest - E.arrive) * ss(0, E.creep, ST.age), drag, pics.on ? E.sky.stall : 1);
+          M.n = S.n; if (S.began) SHORE.roar(); if (M.held && M.way > E.sky.at && !M.pics) M.pics = pics.start();
+          if (M.held) tell(S.k > .3 ? 'surge' : M.in > .1 ? 'keep' : pics.on ? 'sky' : S.n ? 'back' : 'push');
+          if (won) { M.lock = t; done(); tell('done'); setTimeout(() => M.held && ui.closePanel(), 2600); }
+        } else { S.k *= Math.exp(-dt * 2); const f = 1 - Math.exp(-dt * .45 * ss(0, 3, t - M.lock)); M.x += (HOME[0] - M.x) * f; M.y += (HOME[1] - M.y) * f; }   // it lets go, and drifts off to where it will wait
+        ST.strain = S.k; duck(Math.min(S.k > .15 ? E.surge.song : 1, pics.on ? E.sky.song : 1), S.k > .15 || pics.on ? 1.2 : 3);
+        ST.moon[0] = M.x; ST.moon[1] = M.y; M.k += ((M.held && M.lock == null ? 1 : 0) - M.k) * (1 - Math.exp(-dt * 2.5)); SHORE.U.uHand.value = M.k;
+        const e = M.lock == null ? 0 : t - M.lock; if (M.face && e < 2.6) ui.face && ui.face(0, .24, 1 - Math.exp(-dt * 2)); else if (e > 0 && e < 9) ui.face && ui.face(0, .42, 1 - Math.exp(-dt * .9));   // your eyes go to the sky, then up to the stars
+        fm.uniforms.uM.value.set(M.x, M.y); fm.uniforms.uG.value.set(E.out * Math.cos(M.dir), E.out * Math.sin(M.dir)); fm.uniforms.uK.value = M.lock == null ? .8 + .2 * M.k : .8; fm.uniforms.uH.value = M.k; fm.uniforms.uT.value = t; fm.uniforms.uE.value = M.lock == null ? .35 + .65 * M.k : 0;
+        gm.uniforms.uK.value = M.k; gm.uniforms.uI.value += ((M.gap < E.fit ? 1 : 0) - gm.uniforms.uI.value) * (1 - Math.exp(-dt * 6)); gm.uniforms.uT.value = t; guide.visible = M.k > .01;
         stars.visible = e > 1; sm.uniforms.uA.value = ss(1, 7, e); sm.uniforms.uF.value = Math.max(0, Math.min(1, (e - 5.5) / 8)); sm.uniforms.uT.value = t;
         if (e > 14 && !M.said) { M.said = true; ui.say && ui.say('the last number.'); } },
-      test: {M, open, sm, spots, press}}; }
+      test: {M, S, open, sm, spots, press}}; }
 
   // ---- 1. THE TIDE ORGAN ---------------------------------------------------------------------------------------------------------
   // eight stones stand in the shallows in a shallow arc, rising left to right like keys. each has a slit of light on its shore face that

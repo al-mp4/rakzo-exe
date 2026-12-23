@@ -68,13 +68,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 <script>
 window.__v = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? Date.now() : Date.parse(document.lastModified) || 0;
 document.write('<script type="importmap">' + JSON.stringify({imports: Object.assign({three: '../vendor/three.module.min.js'}, Object.fromEntries(
-  ['./threshold/ring.js', './threshold/crash.js', './music/room.js', './music/chapel.js', './music/gate.js', './music/puzzle.js', './music/seven.js', './music/music.js', './music/synth.js', './music/lore.js', './vault/vault.js', './shore/shore.js', './shore/dressing.js', './shore/tasks.js', '../gfx/materials.js', '../gfx/particles.js']
+  ['./threshold/ring.js', './threshold/crash.js', './music/room.js', './music/chapel.js', './music/gate.js', './music/puzzle.js', './music/seven.js', './music/music.js', './music/synth.js', './music/score.js', './music/lore.js', './vault/vault.js', './shore/shore.js', './shore/dressing.js', './shore/tasks.js', '../gfx/materials.js', '../gfx/particles.js']
     .map(m => [m, m + '?v=' + window.__v])))}) + '<\/script>');
 </script>
 <script type="module">
 import {buildRing, N as RING_N, MID, HR, HA, HZ} from './threshold/ring.js';
 import {buildCrash, SITE} from './threshold/crash.js';
 import {buildGate, gateAt, GATE_TRAVEL} from './music/gate.js';
+import {createScore, SCORE} from './music/score.js';
 let THREE = null;
 for (const src of ['../vendor/three.module.min.js', 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js']) { try { THREE = await import(src); break; } catch (_) {} }
 if (!THREE) { document.querySelector('#gate .in').innerHTML = '<div class="k">connection failed</div><p style="margin-top:12px">three.js could not be loaded.</p>'; throw new Error('no three'); }
@@ -1288,10 +1289,10 @@ function audioStart(){
   const comp = AC.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 3; comp.attack.value = .05; comp.release.value = .6; comp.connect(AC.destination);
   A.out = AC.createGain(); A.out.connect(comp);   // everything; A.master is Threshold's own sound, faded while you are away
   A.master = AC.createGain(); A.master.gain.value = 0; A.master.connect(A.out); A.master.gain.setTargetAtTime(.8, AC.currentTime + 1.5, 3);
-  A.bed = AC.createGain(); A.bed.gain.value = 1; A.bed.connect(A.master);
-  const cv = AC.createConvolver(); cv.buffer = irBuffer(6.5, .06); A.wet = AC.createGain(); A.wet.gain.value = .5; A.wet.connect(cv); cv.connect(A.master);
+  A.bed = AC.createGain(); A.bed.gain.value = A.bedK = 1; A.bed.connect(A.master);
+  const cv = AC.createConvolver(); cv.buffer = irBuffer(6.5, .06); A.wet = AC.createGain(); A.wet.gain.value = .5; A.wet.connect(cv); cv.connect(A.master); A.bedWet = AC.createGain(); A.bedWet.connect(A.wet);
   // the bed: D, A, D, E. soft, slowly filtered, with a very quiet sub
-  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = .5; const pg = AC.createGain(); pg.gain.value = .55; lp.connect(pg); pg.connect(A.bed); pg.connect(A.wet);
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 700; lp.Q.value = .5; const pg = AC.createGain(); pg.gain.value = .55; lp.connect(pg); pg.connect(A.bed); pg.connect(A.bedWet);
   A.pad = []; [[36.71, .035], [73.42, .05], [110, .034], [146.83, .026], [164.81, .016]].forEach(([f, g]) => { [0, 1].forEach(k => { const o = AC.createOscillator(), gg = AC.createGain(); o.type = k ? 'triangle' : 'sine'; o.frequency.value = f * (k ? 1.003 : 1); gg.gain.value = g * (k ? .5 : 1); o.connect(gg); gg.connect(lp); o.start(); A.pad.push(gg); }); });
   const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = .017; lg.gain.value = 260; lfo.connect(lg); lg.connect(lp.frequency); lfo.start(); A.padLP = lp;
   const noise = sec => { const n = AC.sampleRate * sec, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.4; } const s = AC.createBufferSource(); s.buffer = b; s.loop = true; return s; };
@@ -1305,6 +1306,8 @@ function audioStart(){
   { const s = noise(6), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160; const g = AC.createGain(); g.gain.value = .5; s.connect(f); f.connect(g); g.connect(A.panner(0, 2, -160, 40, .8)); s.start(); }
   A.ready = true; A.nextRes = AC.currentTime + 18; A.nextQuiet = AC.currentTime + 70;
 }
+// the bed steps back while a song plays over it, and its echo with it
+function bed(k){ if (k === A.bedK) return; A.bedK = k; const t = AC.currentTime; for (const g of [A.bed.gain, A.bedWet.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 2); } }
 function resonance(x, y, z){   // a far structure ringing, softly, like a bell heard through a building
   const t = AC.currentTime, f = pick([73.42, 82.41, 110, 98, 55]) * pick([1, 2]), out = AC.createGain(); out.gain.value = 0; out.connect(A.panner(x, y, z, 40, .4));
   [[1, .5], [2.76, .18], [5.4, .07], [1.5, .12]].forEach(([r, g]) => { const o = AC.createOscillator(); o.frequency.value = f * r; const gg = AC.createGain(); gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(g, t + 1.8); gg.gain.exponentialRampToValueAtTime(.0005, t + 10 + Math.random() * 4); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + 15); });
@@ -1329,7 +1332,7 @@ function moo(x, y, z){
   const mix = AC.createGain(); mix.gain.value = .8; f1.connect(mix); f2.connect(mix); mix.connect(lp); lp.connect(out);
 }
 function chord(notes, attack, hold, rel, vol){
-  const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol, t + attack); out.gain.setValueAtTime(vol, t + attack + hold); out.gain.linearRampToValueAtTime(0, t + attack + hold + rel); out.connect(A.bed); out.connect(A.wet);
+  const t = AC.currentTime, out = AC.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol, t + attack); out.gain.setValueAtTime(vol, t + attack + hold); out.gain.linearRampToValueAtTime(0, t + attack + hold + rel); out.connect(A.bed); out.connect(A.bedWet);
   notes.forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(), tr = AC.createOscillator(), tg = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.value = .5 / (1 + i * .35);
     tr.frequency.value = 3 + i * .7; tg.gain.value = .12 / (1 + i * .35); tr.connect(tg); tg.connect(g.gain); o.connect(g); g.connect(out); o.start(t); tr.start(t); o.stop(t + attack + hold + rel + .1); tr.stop(t + attack + hold + rel + .1); });
 }
@@ -1339,7 +1342,7 @@ function audioTick(t){
   if (Lr.positionX) { Lr.positionX.value = cam.position.x; Lr.positionY.value = cam.position.y; Lr.positionZ.value = cam.position.z; Lr.forwardX.value = _v2.x; Lr.forwardY.value = _v2.y; Lr.forwardZ.value = _v2.z; Lr.upX.value = 0; Lr.upY.value = 1; Lr.upZ.value = 0; }
   else { Lr.setPosition(cam.position.x, cam.position.y, cam.position.z); Lr.setOrientation(_v2.x, _v2.y, _v2.z, 0, 1, 0); }
   if (now > A.nextRes) { A.nextRes = now + 24 + Math.random() * 46; if (Math.random() < .8) { const b = FACADE[(Math.random() * FACADE.length) | 0]; resonance(b.p.x * 1.6, b.p.y, b.p.z * 1.3); } }
-  if (now > A.nextQuiet && !major) { A.nextQuiet = now + 80 + Math.random() * 60; A.bed.gain.cancelScheduledValues(now); A.bed.gain.setTargetAtTime(.15, now, 3); A.bed.gain.setTargetAtTime(1, now + 12 + Math.random() * 8, 5); }
+  if (now > A.nextQuiet && !major) { A.nextQuiet = now + 80 + Math.random() * 60; A.bed.gain.cancelScheduledValues(now); A.bed.gain.setTargetAtTime(.15 * A.bedK, now, 3); A.bed.gain.setTargetAtTime(A.bedK, now + 12 + Math.random() * 8, 5); }
 }
 
 /* =====================================================================================
@@ -1381,7 +1384,7 @@ let major = null; const EV = {done: false, readDone: false, micro: 20, ripple: 4
 const STILL = {x: 0, z: 0, yaw: 0, pitch: 0, t: 0, next: 0};
 const SLOT_MOVES = SLOTCELLS.filter((b, i) => b.p.y > -10 && b.p.y < 110 && i % 3 === 0 && b.s.y < 3).map(b => ({b, from: b.p.clone(), to: b.p.clone().add(V3(Math.sign(b.p.x) * -(.6 + (Math.round(b.p.y / 2.3) % 3) * .7), 0, 0)), delay: (b.p.y + 10) / 120 * 2.5}));
 UPPER.b.from = {p: UPPER.b.p.clone(), r: UPPER.b.r.clone()}; UPPER.c.from = {p: UPPER.c.p.clone(), r: UPPER.c.r.clone()};
-function startMajor(){ if (major) return; major = {t: 0, sc: 1}; EV.done = true; ALIGN.go(0); track(.5, 8);
+function startMajor(){ if (major) return; major = {t: 0, sc: 1}; EV.done = true; ALIGN.go(0);
   if (A.ready) { chord([146.83, 220, 293.66, 329.63, 440, 554.37], 7, 9, 9, .09); A.padLP.frequency.setTargetAtTime(1400, AC.currentTime, 4); A.padLP.frequency.setTargetAtTime(800, AC.currentTime + 18, 6); } }
 const EVS = (T, a, b) => ease(clamp((T - a) / (b - a), 0, 1));
 function majorFrame(dt){
@@ -1766,7 +1769,7 @@ function startRide(){
   Object.assign(RIDE, {on: true, dir: RIDE.where === 'threshold' ? 1 : -1, t: 0, phase: 'wake', swapped: false}); RIDE.log.push(['start', RIDE.dir, +clock.toFixed(1)]);
   if (A.ready) { blips(SLAB.position.x, 1.5, SLAB.position.z + PLINTH.z, 4, .6); swish(SLAB.position.x, -2, SLAB.position.z, 4); }
   if (A.ready) rideHum(true);
-  if (RIDE.dir > 0) { track(1, RIDE_T + 1); CRASH.start(); }
+  if (RIDE.dir > 0) CRASH.start();
 }
 const _sp = V3(), _sd = V3();
 function setSlab(x, y, z){ _sd.set(x - SLAB.position.x, y - SLAB.position.y, z - SLAB.position.z); SLAB.position.set(x, y, z); SHARED.uSlab.value.copy(SLAB.position); if (RIDE.on) { P.x += _sd.x; P.z += _sd.z; } }
@@ -1790,7 +1793,7 @@ function rideFrame(dt){
   if (out) {
     if (RIDE.phase === 'wake' && t > 1) RIDE.phase = 'travel';
     if (RIDE.phase === 'travel') { const u = RIDE.u = clamp((t - 1) / RIDE_T, 0, 1); RIDE_CURVE.getPointAt(rideF(u), _sp); setSlab(_sp.x, _sp.y, _sp.z);
-      DOORS[0].set(1 - sstep(RIDE_T - 1.5, RIDE_T + 3.5, t - 1)); if (t - 1 > RIDE_T + 3.7) { RIDE.phase = 'sealed'; RIDE.ts = t; track(0, 5); } }
+      DOORS[0].set(1 - sstep(RIDE_T - 1.5, RIDE_T + 3.5, t - 1)); if (t - 1 > RIDE_T + 3.7) { RIDE.phase = 'sealed'; RIDE.ts = t; } }
     if (RIDE.phase === 'sealed') { RIDE.moonK = 1 - sstep(0, 1, t - RIDE.ts); if (RIDE.moonK <= 0 && ROOM.loaded) { swapWorld('room'); RIDE.phase = 'reveal'; RIDE.ts = t; } }
     if (RIDE.phase === 'reveal') { const k = t - RIDE.ts; DOORS[1].set(clamp(k / GATE_T, 0, 1)); const m = ease(clamp((k - 2) / 11, 0, 1));   // the doors open, the slab glides in, they seal behind it: a wall
       setSlab(TUN.x, 0, RIDE_PTS[RIDE_PTS.length - 1][2] + (ROOM_DOCK.z - RIDE_PTS[RIDE_PTS.length - 1][2]) * m);
@@ -1807,34 +1810,13 @@ function rideFrame(dt){
   if (out && RIDE.phase === 'travel' && t > 8 && !RIDE.shadowed) { RIDE.shadowed = true; shadowDirty = Math.max(shadowDirty, 1); }   // its old shadow on the pier goes
 }
 // the slab's sound: a low, soft hum that swells while it moves (no impacts, no rumble)
-// THE CROSSING'S MUSIC (owner review 2): "The Cold Breath of Giants", the owner's track. it comes in at half volume as the alignment
-// begins, rises to full over the ride so it peaks as the slab enters the portal, and fades out once the doors have shut behind you; the
-// room's own music then comes up with its lights. streamed through a media element, straight to the output (not through the compressor,
-// which would pump it)
-// it plays from 1:00 of the file (owner, 2026-12-22). the file fades out from 2:16, so at 2:11 a second player crossfades back to 1:00: it never runs dry.
-// fetched whole, because a server without range requests cannot seek
-const TRACK = {el: null, g: null, level: 0, peak: 0, stop: 0, from: 60, to: 131, fade: 4, players: []};
-function trackPlay(i){
-  const p = TRACK.players[i], t = AC.currentTime; TRACK.el = p.el; p.el.currentTime = TRACK.from; p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(0, t); p.g.gain.linearRampToValueAtTime(1, t + (TRACK.looped ? TRACK.fade : .05));
-  p.el.play().catch(e => console.warn('track:', e.message));
-}
-function trackLoad(){
-  TRACK.g = AC.createGain(); TRACK.g.gain.value = 0; TRACK.g.connect(AC.destination);
-  fetch('../assets/audio/the-cold-breath-of-giants.mp3').then(r => { if (!r.ok) throw Error(r.status); return r.blob(); }).then(b => { const url = URL.createObjectURL(b);
-    TRACK.players = [0, 1].map(i => { const el = new Audio(url), g = AC.createGain(); AC.createMediaElementSource(el).connect(g); g.connect(TRACK.g);
-      el.addEventListener('timeupdate', () => { if (TRACK.el !== el || el.paused || el.currentTime < TRACK.to) return; const t = AC.currentTime;
-        g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + TRACK.fade); setTimeout(() => el.pause(), TRACK.fade * 1000 + 100); TRACK.looped = true; trackPlay(1 - i); });
-      return {el, g}; });
-    TRACK.el = TRACK.players[0].el; if (TRACK.level > 0) trackPlay(0); }).catch(e => console.warn('track:', e.message));
-}
-function track(level, sec){
-  if (!A.ready) return;
-  if (!TRACK.g) trackLoad();
-  const t = AC.currentTime, g = TRACK.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(level, t + sec);
-  clearTimeout(TRACK.stop); TRACK.level = level; TRACK.peak = Math.max(TRACK.peak, level);
-  if (level > 0) { if (TRACK.el && TRACK.el.paused) { TRACK.looped = false; trackPlay(0); } }
-  else TRACK.stop = setTimeout(() => TRACK.players.forEach(p => p.el.pause()), sec * 1000 + 300);
-}
+// THE SCORE (owner, 2026-12-23): the owner's songs, all of the game's music. it only looks at where you are, so no door, swap or gate can stop a song. levels and times:
+// SCORE, at the top of music/score.js
+const score = createScore({audio: () => A.ready ? {AC} : null, synth: () => MUSIC.music, bed, rideT: RIDE_T + 1});
+let landed = !qs.get('at');   // ?at=: no song before you stand where it takes you
+function scoreFrame(){ const V = ROOM && ROOM.vault; if (!playing || !landed) return;
+  score.tick({area: WORLD === scene ? 'threshold' : SHORE && WORLD === SHORE.scene ? 'shore' : V && V.ST.inside ? 'vault' : 'room', ride: RIDE.on ? RIDE.dir : 0, shut: RIDE.on && RIDE.phase === 'sealed',
+    lamps: !!V && V.ST.lit > 0, white: V ? V.ST.light : 0, solved: !!TASK && TASK.ST.solved}); }
 function rideHum(on){
   if (!A.ready) return; const t = AC.currentTime;
   if (on && !A.rideHum) { const g = AC.createGain(), f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; f.connect(g); g.connect(A.out); g.connect(A.wet);
@@ -1876,21 +1858,19 @@ import('./music/room.js').then(m => m.buildRoom({THREE, archMat, instGeo, env: s
   .then(([P2, M2, L2]) => { const st = document.createElement('style'); st.textContent = P2.RIFF_CSS + L2.LORE_CSS; document.head.appendChild(st);
     const audio = () => A.ready ? {AC, out: A.out} : null;
     MUSIC.music = M2.createMusic(audio); MUSIC.lore = L2.createLore({touch});
-    MUSIC.puzzle = P2.createPuzzle({audio, sheet: ROOM.puzzleTex, hush: () => MUSIC.music.hush(), onSolved: () => { EV.riff = clock; MUSIC.music.stop(2); },
+    MUSIC.puzzle = P2.createPuzzle({audio, sheet: ROOM.puzzleTex, hush: score.hush, onSolved: () => { EV.riff = clock; score.hush(); },
       openPanel: (html, onOpen) => { openPanel(html, onOpen); panelClose = () => MUSIC.puzzle.close(); }, closePanel: () => closePanel()}); MUSIC.config = P2.RIFF_CONFIG; })
   .catch(e => console.error('music room:', e)).then(() => { held = false; GATE.innerHTML = GO; });
-// sound across the passage: Threshold's own sound fades while you are away; the room's music comes in with its lights and leaves before you do
 function musicFrame(dt){
   if (!MUSIC.music) return;
-  if (WORLD === ROOM.scene && !(RIDE.on && RIDE.dir < 0) && ROOM.R.k > 5.5 && EV.riff == null && !MUSIC.music.on && MUSIC.music.start() && ROOM.R.visits === 1 && !MUSIC.titled) roomTitle();
-  if (RIDE.on && RIDE.dir < 0 && MUSIC.music.on) MUSIC.music.stop(7);
+  if (WORLD === ROOM.scene && !(RIDE.on && RIDE.dir < 0) && ROOM.R.k > 5.5 && EV.riff == null && ROOM.R.visits === 1 && !MUSIC.titled) roomTitle();
   if (MUSIC.music.on) MUSIC.music.tick();
   if (EV.riff != null && !panel && !MUSIC.told) { MUSIC.told = true; MUSIC.lore.hide(); if (MUSIC.config.reward != null) { ROOM.SEVEN.start(P.x, P.z, P.y + EYE); MUSIC.tell = MUSIC.config.reward; } }   // once the score is closed: it runs out over the nave's floor
   const sv = ROOM.SEVEN.S.t; if (sv !== null && sv < 4.4) { const L = ROOM.SEVEN.look(), k = (1 - Math.exp(-dt * 1.7)) * sstep(0, .8, sv); yaw += Math.atan2(Math.sin(L.yaw - yaw), Math.cos(L.yaw - yaw)) * k; pitch += (L.pitch - pitch) * k; }   // and your eyes go with it
   if (MUSIC.tell != null && sv > 3.6) { numberTitle('the first number', MUSIC.tell); MUSIC.tell = null; }
 }
 
-// the room's name, once, as its music starts (owner review 2): the location label, centred and larger
+// the room's name, once, as its lights come up (owner review 2): the location label, centred and larger
 function roomTitle(){ MUSIC.titled = true; const l = $('#label'); l.style.transition = 'none'; l.style.opacity = 0; l.className = 'title';
   l.innerHTML = '<span>sector 01</span><b>the sacred music archives</b>'; void l.offsetWidth; l.style.transition = '';
   l.style.opacity = 1; setTimeout(() => l.style.opacity = 0, 7500); }
@@ -1909,19 +1889,18 @@ const WHITE = {k: 0, at: null};
 let TASK = null;
 function loadTask(){ const q = +qs.get('task'), n = q >= 1 && q <= 3 ? q | 0 : 0;
   return import('./shore/tasks.js').then(m => { TASK = m.buildTask(n, {THREE, SHORE, audio: () => A.ready ? {AC, out: A.out} : null,
-    ui: {openPanel, closePanel: () => panel && closePanel(), onClose: f => panelClose = f, closeHint, say, face: (y, p, k) => { yaw += Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)) * k; pitch += (p - pitch) * k; }}});
+    ui: {openPanel, closePanel: () => panel && closePanel(), onClose: f => panelClose = f, closeHint, say, duck: (k, sec) => score.duck(k, sec), face: (y, p, k) => { yaw += Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)) * k; pitch += (p - pitch) * k; }}});
     for (const T of TASK.targets) { const on = T.on; T.on = () => WORLD === SHORE.scene && on(); TARGETS.push(T); } }); }
 function enterShore(){
   if (!SHORE || WORLD === SHORE.scene) return;
   WORLD = SHORE.scene; shadowDirty = 2; P.copy(SHORE.SPAWN); P.y = SHORE.floorY(P.x, P.z); yaw = 0; pitch = .1;
-  if (MUSIC.music && MUSIC.music.on) MUSIC.music.stop(2);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; FINAL.uniforms.uExp.value = .8; FINAL.needsUpdate = true;   // the burning sky keeps its colour under ACES (AgX bleached it); recompiles once, under the white
   SHORE.enter(); WHITE.at = clock; setTimeout(() => areaTitle('sector 03', 'the beach of truth'), 4500);   // named by the owner, 2026-12-18
 }
 function shoreFrame(t, dt){
   const V = ROOM && ROOM.vault; let w = 0;
   if (SHORE && WORLD === SHORE.scene) { SHORE.update(t, dt); if (TASK) TASK.update(t, dt); w = WHITE.at == null ? 0 : 1 - sstep(1.5, 7, t - WHITE.at); }
-  else if (V && WORLD === ROOM.scene) { w = V.ST.light; if (w > .15 && MUSIC.music && MUSIC.music.on) MUSIC.music.stop(5); if (w >= 1) { enterShore(); w = 1; } }
+  else if (V && WORLD === ROOM.scene) { w = V.ST.light; if (w >= 1) { enterShore(); w = 1; } }
   if (w !== WHITE.k) { WHITE.k = w; $('#white').style.opacity = w; }
 }
 // review shortcut (owner, 2026-12-17): ?at=room | vault | archive skips the walk and the ride. nothing else changes: without it the game is as before
@@ -1943,13 +1922,13 @@ async function jumpTo(at){
 function startGame(){
   if (playing || held) return;
   try { audioStart(); } catch (_) {}
-  playing = true; $('#gate').style.opacity = 0; setTimeout(() => $('#gate').remove(), 1300);
+  score.open(); playing = true; $('#gate').style.opacity = 0; setTimeout(() => $('#gate').remove(), 1300);
   requestAnimationFrame(() => $('#black').style.opacity = 0);
   $('#keys').innerHTML = touch ? 'left thumb · move<br>right thumb · look<br>tap · interact' : 'wasd · mouse · shift<br>e · interact';
   ['#dot', '#keys'].forEach(s => $(s).hidden = false); if (!touch) lock();
   setTimeout(() => $('#label').style.opacity = 1, 4200); setTimeout(() => $('#label').style.opacity = 0, 11000); setTimeout(() => $('#keys').style.opacity = 0, 30000);
   if (DEBUG) $('#perf').style.display = 'block';
-  if (AT) jumpTo(AT);
+  if (AT) jumpTo(AT).then(() => landed = true);
 }
 $('#gate').addEventListener('click', startGame);
 
@@ -1987,7 +1966,8 @@ function frame(now){
   const idle = RM ? 0 : 1;
   if (!RIDE.on) P.y = WORLD === scene ? 0 : SHORE && WORLD === SHORE.scene ? P.y + (SHORE.floorY(P.x, P.z) - P.y) * (1 - Math.exp(-dt * 10)) : inSlab(P.x, P.z) ? 0 : P.y + (ROOM.floorY(P.x, P.z) - P.y) * (1 - Math.exp(-dt * 10)); else P.y = SLAB.position.y;
   cam.position.set(P.x, P.y + EYE + Math.sin(bob) * .025 * idle + Math.sin(t * .6) * .005 * idle, P.z);
-  cam.rotation.set(pitch + Math.sin(t * .37) * .002 * idle, yaw + Math.sin(t * .23) * .0025 * idle, 0, 'YXZ');
+  const sh = SHORE && WORLD === SHORE.scene && !RM ? SHORE.shake : null;   // the Beach's surges only: a slight tremble (owner, 2026-12-23)
+  cam.rotation.set(pitch + Math.sin(t * .37) * .002 * idle + (sh ? sh.y : 0), yaw + Math.sin(t * .23) * .0025 * idle + (sh ? sh.x : 0), 0, 'YXZ');
   cam.updateMatrixWorld();
 
   findTarget();
@@ -2022,6 +2002,7 @@ function frame(now){
   if (ROOM && WORLD === ROOM.scene) { ROOM.update(t, dt); if (ROOM.vault) ROOM.vault.update(t, dt); }
   shoreFrame(t, dt);
   musicFrame(dt);
+  scoreFrame();
   holeL.intensity = HOLE_I * 1.5 * (.75 + .25 * Math.sin(t * .017 + 1)) * (1 + 1.4 * pulseAt(-38, 24, -86));
   cyanL.intensity = RECESS_I * (1 + .8 * pulseAt(-54, 12, -22));
   violet.intensity = 24000 * (1 + .15 * Math.sin(t * .0071 + 2));
@@ -2050,7 +2031,7 @@ window.__slice = {GATES, RIDE, startRide, DOORS, SLAB, TUNNEL, MUSIC, inSlab, se
   step(sec, fps = 60){ const n = Math.round(sec * fps); for (let i = 0; i < n; i++) frame(last + 1000 / fps); last = performance.now(); },   // test hook: advance in fixed frames, whatever rAF is doing
   get ROOM(){ return ROOM; }, get VAULT(){ return ROOM && ROOM.vault; }, get SHORE(){ return SHORE; }, get TASK(){ return TASK; }, enterShore, WHITE, get WORLD(){ return WORLD; }, PULSES, emitPulse, pulseAt, PACK, GLYPH, holeL, SHARED, FACADE, P, cam, scene, B, CHUNKS, MAT, SEAM, RING, LATTICE, ANAM, COW, COW2, key, moon, hemi, red, cyanL, VOL, FINAL, COMP, SSR, BRIGHT, TUNE, CRASH, renderer, EV, startMajor, ripple, micro, stats, applyTier, free, findTarget,
   get clock(){ return clock; }, skip(sec){ clock += sec; }, get near(){ return near; }, get panel(){ return panel; }, get major(){ return major; }, get yaw(){ return yaw; }, set yaw(v){ yaw = v; }, set pitch(v){ pitch = v; }, start: startGame,
-  get audio(){ return {ready: A.ready, state: AC && AC.state}; }, TRACK, resonance: (...a) => resonance(...a), blips: (...a) => blips(...a), moo: (...a) => moo(...a),
+  get audio(){ return {ready: A.ready, state: AC && AC.state}; }, score, SCORE, resonance: (...a) => resonance(...a), blips: (...a) => blips(...a), moo: (...a) => moo(...a),
   ALIGN, PS, A04, LENSP, MONOS, look: (x, z, yw, pt = 0) => { P.set(x, 0, z); yaw = yw; pitch = pt; }, keys, errors, PERF, TIERS, get tier(){ return tierName; }, setTimeScale: v => { if (major) major.sc = v; }};
 
 /* =====================================================================================
@@ -2061,12 +2042,16 @@ if (qs.has('selftest')) {
   $('#self').hidden = false; $('#self').textContent = 'self-test running…';
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const hold = async (k, ms) => { keys[k] = true; await wait(ms); keys[k] = false; };
+  const until = async (f, ms) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await wait(100); return f(); };
   (async () => {
     await wait(1200); for (let i = 0; i < 600 && (frames < 30 || !SHORE); i++) await wait(100); await wait(6000); startGame(); await wait(1500);   // once it draws and every area has loaded: the walks below are timed, and loading stalls cut them short
     log(!!renderer.capabilities.isWebGL2, 'WebGL2 ' + (renderer.capabilities.isWebGL2 ? 'available' : 'missing'));
     { const D = o => JSON.stringify(decide(Object.assign({gpu: true, tier: 'high', step: 0, top: 2, prs: [1, 1.25, 1.5], climbed: false}, o)));
       log(D({ms: 4}) === '{"tier":"high","step":2,"top":2}' && D({ms: 6}) === '{"tier":"high","step":1,"top":2}' && D({ms: 9}) === 'null' && D({ms: 15, step: 2}) === '{"tier":"high","step":1,"top":1}' && D({ms: 4, step: 1, top: 1}) === 'null'
         && D({ms: 15}) === '{"tier":"med"}' && D({ms: 40, tier: 'low'}) === 'null' && D({ms: 16.7, gpu: false}) === '{"tier":"high","step":1,"top":2}' && D({ms: 20, gpu: false, step: 1, climbed: true}) === '{"tier":"high","step":0,"top":0}', 'the picture gets finer while there is time to spare, and steps back when there is not'); }
+    // the owner's songs (2026-12-23). a browser that was not clicked plays nothing, so there these are skipped; a missing song is a pass if what stands in for it plays
+    const SC = score.songs, o = SC.outsider, heard = (ok, s) => AC && AC.state === 'running' ? log(ok, s) : out.push('SKIP  (no sound before a click) ' + s), cue = k => score.log.filter(l => l[0] === k).map(l => l[1]);
+    await until(() => o.state === 'ready', 10000); await wait(200); heard(o.on && o.to === .6 && o.plays === 1 && A.bedK === SCORE.threshold.bed, `${o.r === o.or ? 'the old crossing song (standing in for Outsider No More)' : 'Outsider No More'} comes in over the lowered bed`);
     P.set(0, 0, -14); yaw = 0; pitch = 0; await hold('w', 2600);
     log(P.z < -18.5, `walk along the causeway (z ${P.z.toFixed(1)})`);
     P.set(0, 0, -22); yaw = Math.PI / 2; pitch = -.15; await hold('w', 3200);
@@ -2081,17 +2066,17 @@ if (qs.has('selftest')) {
     log(!major && Math.abs(RING.position.y - RING_C.y) < .5, `transformation completes, ring raised (y ${RING.position.y.toFixed(1)})`);
     // THE PASSAGE and the Music Room
     const press = async () => { dispatchEvent(new KeyboardEvent('keydown', {key: 'e'})); dispatchEvent(new KeyboardEvent('keyup', {key: 'e'})); await wait(400); };
-    const until = async (f, ms) => { const t0 = performance.now(); while (!f() && performance.now() - t0 < ms) await wait(100); return f(); };
     await until(() => ROOM && MUSIC.puzzle, 15000); log(!!ROOM && !!MUSIC.puzzle, 'music room, score, music and lore modules loaded');
     log(ALIGN.on && !slabReady(), 'the slab sleeps while the alignment runs');
     ALIGN.go(158.5); await until(() => ALIGN.done, 8000); log(!!ALIGN.done && slabReady(), 'the slab wakes when the alignment is over');
     P.set(0, 0, -98); yaw = 0; pitch = -.2; await hold('w', 3400); await wait(300);
     log(!!near && near.label === 'touch the slab', `walk onto the slab, its prompt shows (z ${P.z.toFixed(2)})`);
+    const o0 = {el: o.el[o.i].el, at: o.el[o.i].el.currentTime, t: AC.currentTime, loops: o.loops};
     await press(); log(RIDE.on && RIDE.dir > 0, 'E starts the ride'); RIDE.sc = 6;
     await wait(1500); keys.d = true; await wait(1200); keys.d = false; log(RIDE.on && inSlab(P.x, P.z) && Math.abs(P.y - SLAB.position.y) < .01, `walking during the ride keeps you on the slab (dx ${(P.x - SLAB.position.x).toFixed(2)})`);
+    await until(() => !o.to, 40000); { const el = o.el[o.i].el, drift = el.currentTime - o0.at - (AC.currentTime - o0.t); heard(DOORS[0].k === 0 && o.plays === 1 && (o.loops > o0.loops || el === o0.el && Math.abs(drift) < .5) && cue('outsider').join() === '0.6,0.4,0', `one song over the whole ride, in its place (${drift.toFixed(2)} s off), and it goes when the doors have shut behind you`); }
     await until(() => RIDE.where === 'room' && !RIDE.on, 40000); const sw = RIDE.log.find(l => l[0] === 'swap' && l[1] === 'room');
     log(WORLD === ROOM.scene && !!sw && sw[3] === 0 && sw[4] === 0, `arrive in the Music Room; the swap happened behind shut doors (${sw && sw.slice(3).join('/')})`);
-    log(TRACK.peak === 1 && TRACK.level === 0 && !!TRACK.el, `the crossing's music rose to full over the ride and faded at the doors (peak ${TRACK.peak}, now ${TRACK.level})`);
     RIDE.sc = 1; ROOM.R.sc = 4; P.set(TUN.x + 1.6, 0, ROOM_DOCK.z + 2); yaw = 0; pitch = 0; await hold('w', 3000);
     log(P.z < ROOM_DOCK.z - 4.3 && ROOM.free(P.x, P.z) && !inSlab(P.x, P.z), `step off the slab into the room (z ${P.z.toFixed(1)})`);
     log(!ROOM.free(TUN.x + 19.9, -1070) && !ROOM.free(TUN.x, -1040.2) && !ROOM.free(TUN.x + 2, -1047), 'room walls and the dock pit are solid');
@@ -2101,20 +2086,21 @@ if (qs.has('selftest')) {
       while (q.length) { const [i, j] = q.pop(), k = i + ',' + j; if (seen.has(k) || !ROOM.free(TUN.x + i * .3, j * .3 - 1054)) continue; seen.add(k); q.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
       const goals = [...ROOM.targets.map(T => [T.pos.x - TUN.x, T.pos.z]), [0, -1106.6], ...ROOM.LEFT.map(r => [(r[0] + r[1]) / 2, (r[2] + r[3]) / 2])];
       log(ROOM.LEFT.every(r => !ROOM.free(TUN.x + (r[0] + r[1]) / 2, (r[2] + r[3]) / 2)) && goals.every(([x, z]) => ok(x, z)), `what was left in the hall is solid, and it, the score and the Vault's door can all be walked up to (${goals.length} places)`); }
-    await until(() => MUSIC.lore.shown > 0, 12000); log(MUSIC.lore.shown > 0 && MUSIC.music.on, `lights come up; music ${MUSIC.music.on ? 'on' : 'off'}, lore shown ${MUSIC.lore.shown}`);
+    { const first = SC.grand.state === 'missing' ? 'theme' : 'grand', a = score.log.find(l => l[0] === 'outsider' && !l[1])[3], b = first === 'grand' ? score.log.find(l => l[0] === 'grand')[3] : MUSIC.music.state.log[0][1]; heard(score.heard.join() === first && b - a > SCORE.ride.out && b - a < SCORE.ride.out + 1, `the room's music starts as soon as that one is gone (${first}, ${(b - a).toFixed(1)} s after)`); }
+    await until(() => MUSIC.lore.shown > 0, 12000); log(MUSIC.lore.shown > 0 && MUSIC.titled, `lights come up; the room's name was shown, lore shown ${MUSIC.lore.shown}`);
     { const sh = ROOM.view.sheet, a = 26 * Math.PI / 180; P.set(sh.x + Math.sin(a) * 1.15, 0, sh.z + Math.cos(a) * 1.15); yaw = a; pitch = -.35; }
     await wait(700); log(!!near && near.label === 'read the score', 'the score on the stand by the piano can be read');
-    await press(); log(!!panel && MUSIC.music.state.duck === 0 && !!document.querySelector('#riff svg'), 'E opens the score; the music fades out');
+    await press(); log(!!panel && !MUSIC.music.on && Object.values(SC).every(s => !s.to) && !!document.querySelector('#riff svg'), 'E opens the score; the music fades out'); const plays = () => SC.grand.plays + MUSIC.music.state.log.filter(l => l[0] === 'start').length, p0 = plays();
     const T = MUSIC.puzzle.test, MOP = 'master_of_puppets.tab';
     log(T.commitAt('sonne.tab', 1, 5, '3').startsWith('that one was already right') && /note was fine|just not there/.test(T.commitAt(MOP, 2, 5, '13')) && !MUSIC.puzzle.isSolved(), 'riff: right tab/wrong tab and wrong-place entries are refused, as before');
-    await press(); await wait(2500); log(!panel && MUSIC.music.state.out.gain.value < .01, `close it unsolved: the music stays away (${MUSIC.music.state.out.gain.value.toFixed(4)})`); await press();
+    await press(); await wait(2500); log(!panel && !score.heard.length, `close it unsolved: the music stays away (${score.heard.join() || 'silence'})`); await press();
     log(/note was fine|just not there/.test(T.commitAt(MOP, 16, 5, '7')) && !MUSIC.puzzle.isSolved(), 'riff: the wrong fret at the right place is refused');
     log(T.commitAt(MOP, 16, 5, '6').startsWith('fixed') && MUSIC.puzzle.isSolved() && MUSIC.puzzle.data[MOP].ev[16][1][0][1] === 6, 'riff: 6 in the third bar fixes it');
-    await press(); log(!panel && !MUSIC.music.on, 'E closes the solved score; the archive music has stopped for good'); const shut = !free(TUN.x, -1109) && ROOM.vault.ST.door === 0; await until(() => $('#number b')?.textContent === '7' && ROOM.SEVEN.S.t > 4.6, 9000); log(ROOM.SEVEN.S.struck, 'the strings run out over the floor and are struck'); log($('#number b')?.textContent === '7', 'the fixed riff gives the first number, 7');
+    await press(); log(!panel && !score.heard.length, 'E closes the solved score; the archive music has stopped for good'); const shut = !free(TUN.x, -1109) && ROOM.vault.ST.door === 0; await until(() => $('#number b')?.textContent === '7' && ROOM.SEVEN.S.t > 4.6, 9000); log(ROOM.SEVEN.S.struck, 'the strings run out over the floor and are struck'); log($('#number b')?.textContent === '7', 'the fixed riff gives the first number, 7');
     { const V = ROOM.vault, HX = V.DESK.x, face = (x, z, y) => { const dx = x - P.x, dz = z - P.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - P.y - EYE, Math.hypot(dx, dz)); };   // the Vault (owner brief 2026-12-17)
       log(shut, 'the Vault door is shut until the riff is fixed, then opens');
       await until(() => V.ST.door >= 1, 12000); log(V.ST.door >= 1 && V.group.visible && free(HX, -1109), `the door behind the guitar opened (${V.ST.door.toFixed(2)})`);
-      P.set(HX, 0, -1106.6); yaw = 0; pitch = 0; await hold('w', 2600); log(V.inside(P.x, P.z) && Math.abs(P.y - .6) < .05, `walk through into the Vault (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`);
+      P.set(HX, 0, -1106.6); yaw = 0; pitch = 0; await hold('w', 2600); log(V.inside(P.x, P.z) && Math.abs(P.y - .6) < .05, `walk through into the Vault (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`); heard(SC.graysmith.state === 'missing' ? !score.heard.length : score.heard.join() === 'graysmith' && SC.graysmith.to === .3, 'and Graysmith Obsessed comes in');
       P.set(HX - .2, P.y, -1114.9); face(HX - .1, -1116.28, .6 + .78); await wait(400); log(!!near && near.label === 'read the case file', 'the case file is on the desk');
       await press(); log(!!panel && /tung tung tung sahur/i.test($('#pin').textContent), 'E reads the case file'); await wait(3500); log(V.ST.revealAt == null && V.ST.lit < 0, 'the archive stays dark while you read'); const tl = clock; await press();
             await until(() => V.ST.lit > 0, 9000); log(V.ST.revealAt != null && Math.abs(V.ST.revealAt - tl - 3) < .3 && V.ST.lit > 0, `close it and the lamps start ${(V.ST.revealAt - tl).toFixed(1)} s later`); P.set(HX, P.y, -1111.5);
@@ -2126,25 +2112,33 @@ if (qs.has('selftest')) {
       log(!free(HX, V.ZE - 1), 'the far door stays shut until the board is full ...'); await until(() => V.ST.exit >= 1, 12000); log(free(HX, V.ZE - 1) && free(HX, V.ZE - 20) && !free(HX + 2.4, V.ZE - 10), '... then opens on the tunnel, walkable to its light, walls solid');
       log(!!SHORE, 'the shore module loaded');
       P.set(HX, P.y, V.ZE + 1); yaw = 0; pitch = 0; keys.shift = true; await hold('w', 4200); log(V.ST.light > 0 && V.ST.light < 1 && WORLD === ROOM.scene && +$('#white').style.opacity > 0, `walk into the tunnel: the light whites out (${V.ST.light.toFixed(2)})`);
-      keys.w = true; await until(() => WORLD === SHORE.scene, 9000); keys.w = keys.shift = false; log(WORLD === SHORE.scene && P.z > 6 && P.z < 8 && SHORE.ST.at != null && !MUSIC.music.on, `walk into the light: out on the shore (z ${P.z.toFixed(1)}), the room's music gone`);
+      keys.w = true; await until(() => WORLD === SHORE.scene, 9000); keys.w = keys.shift = false; const SU = SHORE.U, SZ = SHORE.SPAWN.z; log(WORLD === SHORE.scene && SZ > 30 && Math.abs(P.z - SZ) < 2 && SHORE.ST.at != null && !MUSIC.music.on, `walk into the light: out on the shore, far up the sand (z ${P.z.toFixed(1)}), the room's music gone`);
+      log(SU.uSun.value.y > .19 && SU.uRise.value === 1 && SU.uCov.value > .75 && SU.uTot.value === 0, `the sun is up and all but covered (cov ${SU.uCov.value.toFixed(2)}), not yet total`);
       await until(() => WHITE.k === 0, 9000); log(WHITE.k === 0, 'the white clears from the sea');
-      yaw = 0; pitch = 0; await hold('w', 7000); log(P.z > -2.6 && P.z < -1.5 && P.y < 0, `walk down the beach into the shallows, no further (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`);
-      P.set(0, 0, 7); yaw = Math.PI; await hold('w', 2500); log(P.z > 12, `nothing stands behind you; the beach is open (z ${P.z.toFixed(1)})`); { const q = SHORE.ROCKS[0]; log(!free(q[0], q[1]) && free(0, 7), 'the boulders are solid'); }
-      const SU = SHORE.U; SHORE.go(5); const a0 = SU.uSun.value.y < 0 && SU.uRise.value === 0; SHORE.go(52); const a1 = SU.uSun.value.y > .19 && SU.uRise.value === 1 && SU.uCov.value === 0; await wait(4000);
-      log(a0 && a1 && SU.uTot.value === 0 && SHORE.ST.k <= 57, `the seam rises as the sun (${a0}/${a1}); the moon waits (cov ${SU.uCov.value.toFixed(2)})`);
-      { const M = TASK.test.M, key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', {key: k})); P.set(1.5, 0, 4.7); yaw = 0; pitch = -.35; await wait(400); log(!!near && near.label === 'put your hands on the stone', 'the moon dial on the beach');
-        await press(); const steer = async ms => { const t0 = performance.now(); while (M.lock == null && performance.now() - t0 < ms) { const px = M.x + M.vx * .9, py = M.y + M.vy * .9; key('d', px < -.02); key('a', px > .02); key('w', py < -.02); key('s', py > .02); await wait(30); } for (const k of 'wasd') key(k, false); };
-        await steer(20000); log(M.lock != null && TASK.ST.solved, 'the moon steered over the sun with the keys: it locks'); await until(() => SU.uTot.value === 1 && !panel, 8000); log(SU.uTot.value === 1 && !panel, 'the eclipse is total; the panel closes');
+      yaw = 0; pitch = 0; keys.w = keys.shift = true; await until(() => P.z < -2, 16000); await wait(400); keys.w = keys.shift = false; log(P.z > -2.6 && P.z < -1.5 && P.y < 0 && Math.abs(P.x) < 1, `walk down the whole beach into the shallows, no further (z ${P.z.toFixed(1)}, y ${P.y.toFixed(2)})`);
+      P.set(0, 0, SZ - 5); yaw = Math.PI; await hold('w', 1500); log(P.z > SZ - 2.5, `nothing stands behind you; the beach is open (z ${P.z.toFixed(1)})`); { const q = SHORE.ROCKS[0]; log(!free(q[0], q[1]) && free(0, 7) && !free(8.4, 31.6) && !free(-12.2, 29.8), 'the boulders and the fallen wall are solid'); }
+      { const M = TASK.test.M, S = TASK.test.S, PIC = SHORE.pictures.PIC, key = (k, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', {key: k})), {ECLIPSE: E} = await import('./shore/shore.js'); P.set(1.5, 0, 4.7); yaw = 0; pitch = -.35; await wait(400); log(!!near && near.label === 'put your hands on the stone', 'the moon dial on the beach');
+        log(SU.uTot.value === 0 && Math.hypot(M.x, M.y) > .021, `left alone it creeps closer and never closes (${Math.hypot(M.x, M.y).toFixed(3)})`); await press(); let top = 0, back = 0, near_ = 1, shown = new Set(), shook = 0; const got = await until(() => PIC.ready || PIC.asked && PIC.done, 9000), films = PIC.films.length;   // the pictures are fetched on arrival; with none there, it plays without
+        const steer = async ms => { const t0 = performance.now(); while (M.lock == null && performance.now() - t0 < ms) { const px = E.out * Math.cos(M.dir) - M.x - M.vx * .4, py = E.out * Math.sin(M.dir) - M.y - M.vy * .4; key('d', px > .01); key('a', px < -.01); key('w', py > .01); key('s', py < -.01);
+          if (S.k > .3) { back = Math.max(back, top - M.way); shook = Math.max(shook, Math.abs(SHORE.shake.x)); } else top = M.way; if (SHORE.pictures.on && SU.uPic.value > .1) shown.add(PIC.i); near_ = Math.min(near_, Math.hypot(M.x, M.y)); await wait(30); } for (const k of 'wasd') key(k, false); };
+        await steer(120000); log(M.lock != null && TASK.ST.solved && !!got, 'the moon pushed off the sun with the keys and held on the ring: it lets go'); log(S.n >= 1 && back > .1 && shook > 0 && near_ > .021, `it surged ${S.n} times and dragged the moon back (by ${back.toFixed(2)} of the way), never to totality`);
+        log(shown.size === films, films ? `${films} pictures shown in the sky` : 'no pictures there: passed over'); await until(() => SU.uCov.value === 0 && !panel, 9000); log(SU.uCov.value === 0 && SU.uTot.value === 0 && !panel, 'the eclipse is stopped, the sun whole; the panel closes');
         await until(() => TASK.test.sm.uniforms.uF.value === 1, 16000); log(TASK.test.sm.uniforms.uF.value === 1 && TASK.test.spots.length > 40, `stars form the last number (${TASK.test.spots.length} stars)`); log([MUSIC.config.reward, (await import('./vault/vault.js')).DIGIT, (await import('./shore/tasks.js')).LAST_DIGIT].join('') === '704', 'the three numbers make 704'); }
       renderer.toneMapping = THREE.AgXToneMapping; FINAL.uniforms.uExp.value = 1.12; FINAL.needsUpdate = true; __slice.toRoom(); $('#white').style.opacity = WHITE.k = 0; WHITE.at = null; P.set(HX, .6, -1111); log(WORLD === ROOM.scene, '(debug: back to the room to finish the test)');
+      { const g = score.log.filter(l => l[0] === 'graysmith'), dark = g.slice(cue('graysmith').indexOf(.42) + 1), out0 = dark.findIndex(l => !l[1]), sea = score.log.filter(l => l[0] === 'serious');   // read from the score's own log, so it needs nothing from the beach's lines above
+        heard(SC.graysmith.state === 'missing' ? !g.length : g[0][1] === .3 && g[1][1] === .42 && out0 > 5 && dark.slice(0, out0 + 1).every((l, i) => !i || l[1] <= dark[i - 1][1]), `Graysmith Obsessed rose with the lamps and went with the tunnel's light (${out0} steps down to 0)`);
+        heard(SC.serious.state === 'missing' ? !sea.length : sea[0][1] === .45 && sea[0][3] - dark[out0][3] > 9.5 && sea[1][1] === .65 && SC.serious.plays === 1, `Don't Be So Serious: ${sea.length ? (sea[0][3] - (dark[out0] || [0, 0, 0, 0])[3]).toFixed(1) + ' s after you arrive, and up when the dial is solved' : 'missing: only surf'}`); }
       P.set(HX, P.y, -1112); yaw = Math.PI; pitch = 0; await until(() => V.ST.sk >= 1, 6000); await hold('w', 1200); log(V.ST.way === 'shut' && V.inside(P.x, P.z), `the door has shut behind you (z ${P.z.toFixed(1)})`);
       await press(); await until(() => V.ST.sk < .1, 6000); log(V.ST.sk < .15, 'E opens it again from inside');
       await hold('w', 2600); log(!V.inside(P.x, P.z) && WORLD === ROOM.scene, `walk back into the Music Room (z ${P.z.toFixed(1)})`); }
     P.set(TUN.x, 0, ROOM_DOCK.z - 4); yaw = Math.PI; pitch = -.4; await wait(600);
     log(!!near && near.label === 'return to the threshold', 'the plinth offers the way back');
-    await press(); RIDE.sc = 6; await until(() => RIDE.where === 'threshold' && !RIDE.on, 40000); const sb = RIDE.log.filter(l => l[0] === 'swap').pop();
+    heard(plays() === p0 && !score.heard.some(k => k === 'grand' || k === 'theme'), 'opening the score hushed the Archives for good: nothing of theirs has played since'); const at0 = o.el[o.i].el.currentTime;
+    await press(); RIDE.sc = 6; await wait(600); heard(o.on && o.to === .4 && o.plays === 2 && o.el[o.i].el.currentTime >= at0, 'riding back, the crossing song comes in again from where it was'); await until(() => RIDE.where === 'threshold' && !RIDE.on, 40000); const sb = RIDE.log.filter(l => l[0] === 'swap').pop();
     log(WORLD === scene && SLAB.position.z === -104 && free(P.x, P.z) && sb[3] === 0 && sb[4] === 0, `back at the threshold, docked, on the causeway (z ${P.z.toFixed(1)})`);
     RIDE.sc = 1; P.x += 1.5; yaw = Math.PI; await hold('w', 4500); log(P.z > -98, `walk back up the causeway (z ${P.z.toFixed(1)})`);
+    { const e = o.el[o.i].el, n = o.loops; e.currentTime = e.duration - o.r.tail - o.loop - .3; await wait(2000); const two = o.el.filter(p => !p.el.paused).length; await wait(o.loop * 1000); heard(o.loops === n + 1 && two === 2 && o.el.filter(p => !p.el.paused).length === 1 && o.to === .6, 'the song crossfades from its end to its start, and then there is one of it again'); }
+    { const gone = Object.entries(SC).filter(([, s]) => s.state === 'missing').map(([k]) => k); log(gone.every(k => !SC[k].plays && !SC[k].on), `songs not here: ${gone.join(', ') || 'none'}`); }
     PERF.dt.length = 0; PERF.gpu.length = 0; P.set(0, 0, 4); yaw = 0; await wait(5000); const st = stats();
     log(st.fps > 30, `sustained ${st.fps} fps over 5 s, frame p95 ${st.frameP95} ms, gpu ${st.gpuTimer ? st.gpuMs + ' ms' : 'timer n/a'}, ${st.calls} calls, tier ${st.tier}`);
     log(errors.length === 0, errors.length ? 'errors: ' + errors.slice(0, 3).join(' | ') : 'no errors logged');

@@ -1,5 +1,6 @@
 // THE ARCHIVE'S MUSIC (Music Room brief, stage 7): an original theme, composed here, not generated at random. D minor (Dorian colour), 64 bpm.
 // the motif (piano): D . F A | G . F E D: a rise to the fifth that settles back, the sound of something being remembered.
+// since 2026-12-23 it stands in for the owner's songs that are missing: score.js starts and stops it.
 // it is stated, answered (ending open, on E), handed to a softly plucked guitar as arpeggios, inverted, and left to rest in long silences.
 // a low electronic drone sits under all of it. each pass through the form varies: register, which sections play, the guitar's figure
 import {piano, pluck, pad, hall, mtof} from './synth.js';
@@ -25,7 +26,7 @@ const FORM = [
 ];
 
 export function createMusic(getAudio){
-  const S = {on: false, bar: 0, cycle: 0, next: 0, timer: 0, out: null, duck: 1, log: []};
+  const S = {on: false, bar: 0, cycle: 0, next: 0, timer: 0, out: null, log: []};
   function graph(){ const a = getAudio(); if (!a) return null; if (S.out && S.AC === a.AC) return S;
     const AC = a.AC; S.AC = AC; S.out = AC.createGain(); S.out.gain.value = 0; S.out.connect(a.out);
     S.dry = AC.createGain(); S.dry.gain.value = .8; S.dry.connect(S.out); S.wetIn = AC.createGain(); S.wetIn.gain.value = .55; const cv = hall(AC, 4.6); S.wetIn.connect(cv); cv.connect(S.out);
@@ -55,12 +56,10 @@ export function createMusic(getAudio){
   }
   return {
     start(fadeIn = 7){ if (!graph()) return false; if (S.on) return true; S.on = true; const t = S.AC.currentTime;
-      S.out.gain.cancelScheduledValues(t); S.out.gain.setValueAtTime(S.out.gain.value, t); S.out.gain.linearRampToValueAtTime(S.duck, t + fadeIn);
+      S.out.gain.cancelScheduledValues(t); S.out.gain.setValueAtTime(S.out.gain.value, t); S.out.gain.linearRampToValueAtTime(1, t + fadeIn);
       S.bar = 0; S.next = t + 1.5; drone(t); pump(); S.timer = setInterval(pump, 250); S.log.push(['start', +t.toFixed(2)]); return true; },
     stop(fade = 4){ if (!S.on) return; S.on = false; clearInterval(S.timer); const t = S.AC.currentTime; S.out.gain.cancelScheduledValues(t); S.out.gain.setValueAtTime(S.out.gain.value, t); S.out.gain.linearRampToValueAtTime(0, t + fade);
       const src = S.droneSrc || []; S.droneSrc = null; src.forEach(o => { try { o.stop(t + fade + .1); } catch (_) {} }); S.log.push(['stop', +t.toFixed(2)]); },
-    // silent from the moment the score is opened, whether or not you step away from it (owner, 2026-12-21); it never comes back (owner, 2026-12-22)
-    hush(){ S.duck = 0; if (!S.on || !S.AC) return; const t = S.AC.currentTime; S.out.gain.cancelScheduledValues(t); S.out.gain.setValueAtTime(S.out.gain.value, t); S.out.gain.setTargetAtTime(S.duck, t, .4); S.log.push(['hush']); },
     tick: pump,   // also called every frame by the page: a background tab's timers are slowed to a second
     get on(){ return S.on; }, state: S, FORM, M,
   };

@@ -1,11 +1,10 @@
 // WHAT THE SEA LEAVES (owner, 2026-12-21: "something is missing, like it feels empty"): marram grass on the upper beach, with the sun coming through it; a drowned tree and
 // smaller driftwood; the line of kelp the last tide drew; gulls, far off, round the rocks; and out in the shallows one broken block of the ring you crossed under at the
 // very start, its light not quite gone. the block is made by block() alone: take that one call out and it is gone. everything here is lit the way the stones are (shore.js)
-export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, RIM, landM, stone, rest}){
+export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, landM, stone, rest}){
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, one = m => { m.frustumCulled = false; scene.add(m); return m; };
   let s1 = 90210; const q1 = () => (s1 = (s1 * 16807) % 2147483647) / 2147483647;   // what was added on 2026-12-22 draws its own numbers, so everything laid out before it stays where it was
-  const LIT = RIM + `vec3 lit(vec3 N, vec3 N0){ return mix(vec3(.24, .19, .23) * (.42 + .58 * N.y) + vec3(1.15, .80, .58) * .5 * pow(max(dot(N, BRK) * .7 + .3, 0.), 1.5), (vec3(.46, .115, .042) * (.42 + .58 * N.y) + vec3(1., .24, .055) * pow(max(.35 - N.z * .65, 0.), 2.)) * (1. - .6 * uTot), uRise)
-      + vec3(4.4, 1.25, .27) * uRise * (1. - .95 * uCov) * max(dot(N, uSun), 0.) * smoothstep(-.03, .25, dot(N0, uSun)); }\n`;
+  const LIT = `vec3 lit(vec3 N, vec3 N0){ return air(N) + sunOn(N, N0); }\n`;
   // a branch: rings of points along a line, each with its own thickness; uv: round it (whole turns of the bark, so it closes without a seam) and metres along it; T: which way its own grain runs, and how
   // many metres one turn of the bark is wide
   const wood = {P: [], U: [], T: [], I: []};
@@ -36,20 +35,23 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
     ROCKS.push([-6.8, 4.3, 1.25]); for (const [x, z] of [[-5.8, 3.35], [-5.2, 2.6], [-4.7, 2.05], [-4.1, 1.5], [-3.5, .95]]) ROCKS.push([x, z, .68]); ROCKS.push([-3.1, 1.95, .5], [-2.55, 2.2, .5]); }
   for (let i = 0; i < 26; i++) { const x = (r() - .5) * 92, z = 4.6 + (vn(x * .11, 3) - .5) * 3 + r() * r() * 9, a = r() * 6.28, l = .35 + 1.5 * r() ** 2, c = Math.cos(a) * l, q = Math.sin(a) * l, k = .018 + .035 * r(), y = o => sandY(x + c * o, z + q * o) + k * .7; if (Math.hypot(x, z - 7) < 2.4 || ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] + l)) continue;
     limb([V3(x - c, y(-1), z - q), V3(x - c * .3 + q * .12, y(-.3) + .05 * l * r(), z - q * .3 - c * .12), V3(x + c * .4, y(.4) + .03, z + q * .4), V3(x + c, y(1), z + q)], t => k * (1 - .6 * t), 6, 50 + i); }
+  // the walk down from where you arrive (owner, 2026-12-23): old storm lines higher up the sand. four heavy logs, half sunk, and the small stuff strewn between them; nothing over a shin, and the way itself left open. its own numbers, as above
+  { let s2 = 4711; const q2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647, lie = (x, z, l, a, k, sides, seed) => { const c = Math.cos(a) * l, q = Math.sin(a) * l, b = (q2() - .5) * .13 * l, y = o => sandY(x + c * o, z + q * o) + k * .45;
+      limb([V3(x - c, y(-1), z - q), V3(x - c * .35 - Math.sin(a) * b, y(-.35) + .02, z - q * .35 + Math.cos(a) * b), V3(x + c * .4 + Math.sin(a) * b * .6, y(.4) + .03 * l, z + q * .4 - Math.cos(a) * b * .6), V3(x + c, y(1), z + q)], t => k * (1 - .5 * t), sides, seed, k > .07 ? .5 : 0); };
+    for (const [x, z, l, a, k] of [[-4.6, 32.2, 1.7, .35, .13], [3.9, 26.4, 1.35, 2.7, .11], [-3.7, 22.8, 1.1, -.5, .10], [4.9, 14.6, 1.6, .22, .12]]) lie(x, z, l, a, k, 14, 90 + z);
+    for (let i = 0; i < 54; i++) { const row = [36.5, 31, 25.6, 21, 15.6][i % 5], x = (q2() - .5) * 38, z = row + (vn(x * .13, row) - .5) * 3 + (q2() - .5) * 1.6; if (Math.abs(x) < 1.3) continue; lie(x, z, .16 + .62 * q2() ** 2, q2() * 6.283, .010 + .026 * q2() ** 1.6, 6, 140 + i); } }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wood.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(wood.U, 2)); g.setAttribute('aT', new THREE.Float32BufferAttribute(wood.T, 4)); g.setIndex(wood.I); g.computeVertexNormals();
-    // (owner, 2026-12-22: "remove the plastic sheen".) dry, bleached bark: no light along its edges and no glint, only grooves. roughness .85-.95; .55 in the band the foam wets
+    // (owner, 2026-12-22: "remove the plastic sheen".) dry, bleached bark: no light along its edges and no glint, only grooves. roughness .88-.96; the band the foam wets is only darker
     add(new THREE.Mesh(g, mat(BEACH + LIT + `varying vec3 vN; varying vec4 vT; varying vec2 vU;
-      // the bark's height: furrows that part and join along the grain, finer ones between them, then the fibres
-      float bark(vec2 q){ float w = texture2D(tNoi, vec2(q.x, q.y * .09)).r; q.x += (w - .5) * .35;
-        return .30 * w - .62 * texture2D(tNoi, vec2(q.x, q.y * .17)).g - .24 * texture2D(tNoi, vec2(q.x * 2. + .4, q.y * .45)).g + .16 * texture2D(tNoi, vec2(q.x, q.y * .10)).a; }
+      uniform sampler2D tBrk;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard; vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN), T = normalize(vT.xyz), B = normalize(cross(T, N0));
-        float h = bark(vU); vec3 N = normalize(N0 - B * clamp((bark(vU + vec2(.004, 0.)) - h) / .004 * .022, -1.6, 1.6) - T * clamp((bark(vU + vec2(0., .012)) - h) / .012 * .022 * vT.w, -1., 1.));
+        vec3 bk = texture2D(tBrk, vU * vec2(1., .25)).xyz; float h = bk.z; vec3 N = normalize(N0 - B * clamp(bk.x * .034, -1.9, 1.9) - T * clamp(bk.y * .25 * .030 * vT.w, -1.1, 1.1));   // the bark's relief, made once (shore.js, tBrk)
         if (gl_FrontFacing != (uMir < .5)) { N = -N; N0 = -N0; }   // by the face, not the normal: at the outline a normal that leans away was turned round, and drew a bright edge (the mirror turns the faces over)
-        float top = smoothstep(-.52, -.06, h), n = texture2D(tNoi, vW.xz * .43 + vW.y * .2).r, up = vW.y - max(sandY(vW.xz), 0.), damp = smoothstep(.20, .05, up + (n - .5) * .22) * smoothstep(3.9, 2.9, vW.z + (n - .5) * 1.4);
+        float top = smoothstep(-.22, .56, h), n = texture2D(tNoi, vW.xz * .43 + vW.y * .2).r, up = vW.y - max(sandY(vW.xz), 0.), damp = smoothstep(.20, .05, up + (n - .5) * .22) * smoothstep(3.9, 2.9, vW.z + (n - .5) * 1.4);
         float bare = smoothstep(.50, .58, texture2D(tNoi, vec2(vU.x, vU.y * .23) + .31).r);   // where the bark has gone the wood under it is paler
-        vec3 al = mix(vec3(.075, .060, .050), mix(vec3(.390, .345, .300), vec3(.540, .495, .440), bare), top) * (.72 + .56 * texture2D(tNoi, vec2(vU.x * 2., vU.y * .21)).a) * mix(1., .60, damp);
-        float R = mix(mix(.95, .85, top), .55, damp), s2 = R * R * R * R, ao = mix(.35, 1., smoothstep(-.02, .22, up)) * mix(.45, 1., top), c = max(dot(-V, N), .05); vec3 rf = reflect(V, N); rf.y = abs(rf.y) + .01;
-        vec3 li = lit(N, N0) + mix(vec3(.030, .027, .032), vec3(.16, .055, .024), uRise) * (1. - .5 * uTot);   // and what the pale foam and the sand throw back up at it
+        vec3 al = mix(vec3(.060, .056, .052), mix(vec3(.225, .212, .198), vec3(.315, .302, .284), bare), top) * (.72 + .56 * texture2D(tNoi, vec2(vU.x * 2., vU.y * .21)).a) * mix(1., .50, damp);
+        float R = mix(.96, .88, top), s2 = R * R * R * R, ao = mix(.35, 1., smoothstep(-.02, .22, up)) * mix(.55, 1., top), c = max(dot(-V, N), .05); vec3 rf = reflect(V, N); rf.y = abs(rf.y) + .01;
+        vec3 li = lit(N, N0) + vec3(.028, .032, .036);   // and what the pale foam and the sand throw back up at it
         gl_FragColor = vec4(mist((al * li + sky(normalize(rf), .012 + sqrt(s2) * 1.1) * fresnel(c, s2)) * ao, V, d, vW.y), 1.); }`,
       {side: THREE.DoubleSide, vertexShader: 'attribute vec4 aT; varying vec3 vW, vN; varying vec4 vT; varying vec2 vU; void main(){ vW = position; vN = normal; vT = aT; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'}))); }
 
@@ -73,8 +75,8 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
     for (const [cx, cz, R, n] of [[-7.5, 12, 1.6, 9], [6.8, 11.2, 1.3, 7], [-14, 16, 2.6, 15], [11.5, 17, 2.4, 14], [-4.6, 20.5, 1.8, 9], [4.2, 23, 2.2, 12], [19, 13, 2.2, 12], [-21, 12, 2.0, 11], [-10, 25, 2.8, 16], [14, 26.5, 3, 18], [-27, 20, 3, 16], [28, 21, 3, 16]])
       for (let i = 0; i < n; i++) { const a = q1() * 6.283, d = R * q1() ** .8, x = cx + Math.cos(a) * d * 1.5, z = cz + Math.sin(a) * d * .8, k = (.45 + .55 * q1()) * (1.1 - .5 * d / R); L.push(new THREE.Matrix4().compose(V3(x, sandY(x, z) - .02, z), new THREE.Quaternion().setFromAxisAngle(up, q1() * 6.283), V3(k, k * (.8 + .4 * q1()), k))); }
     const im = new THREE.InstancedMesh(g, mat(BEACH + LIT + `varying vec2 vT; varying vec3 vN; void main(){ vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N = normalize(vN); if (dot(N, V) > 0.) N = -N; float t = vT.x;
-          vec3 al = mix(vec3(.040, .038, .022), mix(vec3(.17, .145, .080), vec3(.115, .118, .060), vT.y), smoothstep(.05, .8, t)); float s = max(dot(V, uSun), 0.), ao = mix(.22, 1., smoothstep(0., .55, t));
-          vec3 c = al * (lit(normalize(N + vec3(0., .8, 0.)), vec3(0., 0., 1.)) * ao + (vec3(5.5, 1.7, .38) * (pow(s, 3.) * .85 + pow(s, 24.) * 1.6) * (1. - .97 * uCov) + vec3(1.6, .20, .05) * uTot * pow(s, 6.)) * uRise * smoothstep(.1, .9, t) + vec3(.62, .4, .27) * pow(max(dot(V, BRK), 0.), 7.) * (1. - uRise) * t);
+          vec3 al = mix(vec3(.026, .026, .020), mix(vec3(.112, .104, .082), vec3(.078, .084, .064), vT.y), smoothstep(.05, .8, t)); float s = max(dot(V, uSun), 0.), ao = mix(.22, 1., smoothstep(0., .55, t));
+          vec3 c = al * (lit(normalize(N + vec3(0., .8, 0.)), vec3(0., 0., 1.)) * ao + (vec3(1.5, .34, .17) * (pow(s, 3.) * .85 + pow(s, 24.) * 1.6) * (1. - .97 * uCov) + vec3(.42, .060, .040) * uTot * pow(s, 6.)) * uRise * smoothstep(.1, .9, t) + vec3(.22, .17, .15) * pow(max(dot(V, BRK), 0.), 7.) * (1. - uRise) * t);
           gl_FragColor = vec4(mist(c, V, d, 0.), 1.); }`, {side: THREE.DoubleSide, vertexShader: SKY_GLSL + `attribute vec4 aB; varying vec3 vW, vN; varying vec2 vT;
         void main(){ float t = position.y, h = aB.y, a = aB.x; vec3 dir = vec3(cos(a), 0., sin(a)), side = vec3(-dir.z, 0., dir.x), p = dir * (.03 + .09 * aB.w) + dir * aB.z * h * t * t * .8 + vec3(0., h * t * (1. - .28 * aB.z * t), 0.) + side * position.x * .0052 * (1. - .75 * t);
           vec4 o = instanceMatrix * vec4(0., 0., 0., 1.); float far = distance(o.xyz, cameraPosition); p += side * position.x * .0052 * (1. - .75 * t) * clamp(far * .16 - 1., 0., 5.);   // never finer than a pixel
@@ -86,7 +88,7 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .16, 0, 0, -.22, .42, 0, .10, .46, 0, -.12, 1, 0, -.16, -.42, 0, .10, -.46, 0, -.12, -1, 0, -.16, 0, .04, .34, 0, -.03, -.42], 3)); g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 0, 5, 1, 5, 6, 1, 5, 7, 6, 8, 0, 1, 8, 1, 9]);
     const F = [[-34, 15, -72, 24, 5, .75], [38, 19, -96, 30, 5, .8], [176, 52, -262, 46, 8, 1.5], [-215, 44, -195, 34, 4, 1.4]], A = [], B = []; for (const [x, y, z, R, n, k] of F) for (let i = 0; i < n; i++) { A.push(x + (r() - .5) * R * .5, y + (r() - .5) * y * .5, z + (r() - .5) * R * .5, R * (.5 + .7 * r())); B.push(r() * 6.283, (.07 + .05 * r()) * (r() < .8 ? 1 : -1), k * (.85 + .3 * r()), r()); }
     const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', g.attributes.position); ig.setIndex(g.index); ig.instanceCount = A.length / 4; ig.setAttribute('aA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); ig.setAttribute('aB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4));
-    one(new THREE.Mesh(ig, mat(BEACH + 'void main(){ vec3 V = vW - cameraPosition; float d = length(V); gl_FragColor = vec4(mist(mix(vec3(.016, .014, .018), vec3(.030, .010, .005), uRise), V / d, d, vW.y), 1.); }', {side: THREE.DoubleSide, vertexShader: `uniform float uT; attribute vec4 aA, aB; varying vec3 vW;
+    one(new THREE.Mesh(ig, mat(BEACH + 'void main(){ vec3 V = vW - cameraPosition; float d = length(V); gl_FragColor = vec4(mist(vec3(.0085, .0085, .0100), V / d, d, vW.y), 1.); }', {side: THREE.DoubleSide, vertexShader: `uniform float uT; attribute vec4 aA, aB; varying vec3 vW;
       void main(){ float a = aB.x + uT * aB.y * 2.2, s = sign(aB.y), b = max(0., sin(uT * .31 + aB.w * 30.)), x = abs(position.x), fl = sin(uT * 7.5 + aB.w * 60.) * b; vec3 p = position; p.y += x * (.12 + .55 * fl) - max(x - .44, 0.) * (.30 + .35 * fl); p.z *= 1.15; p *= aB.z;
         vec3 f = vec3(-sin(a), 0., cos(a)) * s, o = vec3(cos(a), 0., sin(a)), u = normalize(vec3(0., 1., 0.) - o * .45), rt = cross(u, f); vW = aA.xyz + o * aA.w + vec3(0., sin(a * 2. + aB.w * 9.) * 3., 0.) + rt * p.x + u * p.y + f * p.z; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`}))); }
 
@@ -100,7 +102,7 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(U, 3)); g.setIndex(I); g.computeVertexNormals();
     add(new THREE.Mesh(g, mat(BEACH + TRI + LIT + `varying vec3 vU3;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard; vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN); if (dot(N0, V) > 0.) N0 = -N0; vec3 b = pow(abs(N0), vec3(4.)); b /= b.x + b.y + b.z;
-        vec4 A = tri(vW * .21, b), B = tri(vW * .9 + .4, b); float torn = vU3.z, h = A.w * .55 + B.w * .45; vec3 gr = (A.xyz * .08 + B.xyz * .05) * mix(.22, 1.3, torn), N = normalize(N0 - (gr - N0 * dot(gr, N0)));
+        vec4 A = tri(tRoc, vW * .21, b), B = tri(tRoc, vW * .9 + .4, b); float torn = vU3.z, h = A.w * .55 + B.w * .45; vec3 gr = (A.xyz * .08 + B.xyz * .05) * mix(.22, 1.3, torn), N = normalize(N0 - (gr - N0 * dot(gr, N0)));
         float f = fract(vU3.y), lift = fract(vU3.x / 1.18), jn = smoothstep(.022, .006, min(lift, 1. - lift)) * (1. - torn), side = mod(floor(vU3.y), 2.);                                 // the lifts it was poured in
         float ch = (1. - side) * (1. - torn) * smoothstep(.052, .040, abs(f - .5)), core = (1. - side) * (1. - torn) * smoothstep(.020, .008, abs(f - .5));                                  // the channel in its two broad faces, and the light in that
         float tide = 1. - smoothstep(.35, 1.35, vW.y + (h - .5) * .7), run = texture2D(tNoi, vec2(vU3.y * .7, vU3.x * .05)).r;
@@ -115,7 +117,7 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
   block();
 
   // (owner, 2026-12-22: "so it doesn't feel empty".) nothing here is solid, so none of it changes where you can walk: what lies on the open sand is shin-high at most, and whatever stands
-  // taller is out in the shallows or up the beach, past where you can go. LOW: [x, z, size + .3], what the sand is darkened under
+  // taller is out in the shallows, or solid (the fallen wall up the beach). LOW: [x, z, size + .3], what the sand is darkened under
   const LOW = [], clear = (x, z, m) => Math.hypot(x - 1.5, z - 3.3) > 1.1 + m && !ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2] - .2 + m), at = (x, y, z, sx, sy, sz, tilt) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((q1() - .5) * tilt, q1() * 6.283, (q1() - .5) * tilt)), V3(sx, sy, sz));
   const many = (L, geos) => geos.map((g, i) => { const M = L.filter((_, k) => k % geos.length === i), im = new THREE.InstancedMesh(g, landM, M.length); M.forEach((m, k) => im.setMatrixAt(k, m)); return im; });
   await rest();
@@ -131,7 +133,7 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
   { let P = [], U = [], I = []; const v = V3(), o = V3();
     const relic = mat(BEACH + TRI + LIT + `varying vec4 vU4;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard; vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN); if (gl_FrontFacing != (uMir < .5)) N0 = -N0; vec3 b = pow(abs(N0), vec3(4.)); b /= b.x + b.y + b.z;
-        vec4 A = tri(vW * .31 + .2, b), B = tri(vW * 1.7 + .4, b); float iron = step(.5, vU4.w), torn = smoothstep(.15, .8, vU4.z), h = A.w * .5 + B.w * .5, up = vW.y - max(sandY(vW.xz), 0.);
+        vec4 A = tri(tRoc, vW * .31 + .2, b), B = tri(tRoc, vW * 1.7 + .4, b); float iron = step(.5, vU4.w), torn = smoothstep(.15, .8, vU4.z), h = A.w * .5 + B.w * .5, up = vW.y - max(sandY(vW.xz), 0.);
         vec3 gr = (A.xyz * .06 + B.xyz * .05) * mix(mix(.13, 1.25, torn), .55, iron), N = normalize(N0 - (gr - N0 * dot(gr, N0)));
         // the boards it was cast against: a hand wide, each with its own shade and grain, a fin where two met; and the holes of the ties
         float bo = vU4.y / .145, bi = floor(bo), bf = fract(bo), tone = h21(vec2(bi, 3.7)), fin = smoothstep(.055, .015, min(bf, 1. - bf)), gn = texture2D(tNoi, vec2(vU4.x * .07 + tone * 7., vU4.y * 1.9)).r; vec2 tq = (fract(vec2(vU4.x / .95, vU4.y / .58) + .5) - .5) * vec2(.95, .58); float tie = smoothstep(.030, .020, length(tq)) * (1. - torn);
@@ -143,7 +145,7 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
         float fl = texture2D(tNoi, vec2(vU4.x * .8, vU4.y * .5)).r * .55 + B.w * .45; vec3 ru = mix(vec3(.034, .024, .021), mix(vec3(.080, .036, .021), vec3(.150, .078, .042), smoothstep(.5, .72, fl)), smoothstep(.36, .50, fl)); al = mix(al, ru, iron);
         float sea_ = smoothstep(1., -2., vW.z), tide = (1. - smoothstep(.10, mix(.22, .62, sea_), up + (h - .5) * .34)) * mix(.35, 1., sea_); al = mix(al, mix(al * .5, vec3(.026, .030, .018), .7 * sea_), tide);                     // damp at the foot; weed where the sea reaches
         float R = mix(mix(.92, .86, iron), .55, tide), s2 = R * R * R * R, ao = mix(.32, 1., smoothstep(-.02, .26, up)) * mix(.5, 1., smoothstep(.2, .6, h)), c = max(dot(-V, N), .05); vec3 rf = reflect(V, N); rf.y = abs(rf.y) + .01;
-        vec3 li = lit(N, N0) + mix(vec3(.030, .027, .032), vec3(.12, .042, .018), uRise) * (1. - .5 * uTot); gl_FragColor = vec4(mist((al * li + sky(normalize(rf), .012 + sqrt(s2) * 1.1) * fresnel(c, s2)) * ao, V, d, vW.y), 1.); }`,
+        vec3 li = lit(N, N0) + vec3(.028, .032, .036); gl_FragColor = vec4(mist((al * li + sky(normalize(rf), .012 + sqrt(s2) * 1.1) * fresnel(c, s2)) * ao, V, d, vW.y), 1.); }`,
       {side: THREE.DoubleSide, vertexShader: 'attribute vec4 aU; varying vec3 vW, vN; varying vec4 vU4; void main(){ vW = position; vN = normal; vU4 = aU; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'});
     const finish = how => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aU', new THREE.Float32BufferAttribute(U, 4)); g.setIndex(I); g.computeVertexNormals(); how(new THREE.Mesh(g, relic)); P = []; U = []; I = []; };
     // u, read off after the shape is broken, so the boards stay straight: xy the face in metres (y across the boards), z how broken it is there, w 0 concrete, 1 iron
@@ -156,11 +158,12 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
         q => { const X = q.x, a = [w / 2 - Math.abs(q.x), h / 2 - Math.abs(q.y), d / 2 - Math.abs(q.z)], m = [...a].sort((s, t) => s - t)[1], c = Math.max(0, n3(q.x * 5 + seed, q.y * 5, q.z * 5) - .42) * ss(.13, 0, m) * .16 + ss(.05, 0, m) * .008;
           if (h > .8) q.y -= ss(-h * .2, h / 2, q.y) * Math.min(.85, h * .42) * Math.max(0, 1.1 * vn(Math.floor(X * 1.7 + .6 * vn(X * 2 + seed, 5)) + seed, 2) + .5 * vn(X * .8 + seed, 2.3) + .35 * vn(X * 4.7 + seed, 7.1) - .55);   // in steps, as it cracked
           q.x -= Math.sign(q.x) * (a[0] < .13 ? c : 0) + tear(X) * (.62 * n3(q.z * 2.3 + seed, q.y * 2.3, 1) + .20 * n3(q.z * 9, q.y * 9 + seed, 3)); q.y -= Math.sign(q.y) * (a[1] < .13 ? c : 0); q.z -= Math.sign(q.z) * (a[2] < .13 ? c : 0); });
+      if (h > 2 && z > 0) for (let i = -4; i <= 4; i++) ROCKS.push([x + Math.cos(ry) * w * i / 8.6, z - Math.sin(ry) * w * i / 8.6, .72]);   // the walls stand where you walk now: solid (owner, 2026-12-23)
       for (let i = 0; i < bars; i++) bar(M, V3(w / 2 - .62, (i % 2 ? .22 : -.22) * h, ((i + .5) / bars - .5) * d * .86), .55 + .4 * q1(), (q1() - .62) * .34);
       LOW.push([x, z, Math.min(w, d) * .5 + .3], [x + Math.cos(ry) * w * .26, z - Math.sin(ry) * w * .26, Math.min(w, d) * .45 + .3], [x - Math.cos(ry) * w * .26, z + Math.sin(ry) * w * .26, Math.min(w, d) * .45 + .3]); };
     // on the open sand: thick, but sunk until no more than a shin of it shows
     slab(5.6, 7.4, .50, [1.9, .66, .95], .05, .55, .06, 3); slab(-8.6, 9.6, .50, [2.4, .70, 1.2], -.06, -.42, -.05, 11); slab(10.4, 12.8, .52, [2.8, .74, 1.5], .05, 2.5, .05, 19); slab(-4.8, 17.2, .48, [1.7, .66, 1.1], .07, 1.2, -.06, 27, 3); slab(-17, 10.5, .52, [2.6, .72, 1.3], .06, .3, .05, 33); slab(3.4, 20, .46, [1.3, .60, .8], -.09, 3.6, .07, 41, 3);
-    // up the beach, past where you can go: a wall that fell in pieces, its line still to be seen
+    // up the beach, to both sides of the way down: a wall that fell in pieces, its line still to be seen
     await rest();
     slab(-12.2, 29.8, .7, [4.8, 2.7, .55], -.16, .22, .07, 80, 6); slab(-8.3, 28.9, .28, [2.9, .55, 1.9], .10, -.55, -.12, 88, 5); slab(8.4, 31.6, .8, [5.4, 3.1, .6], -.09, 2.86, -.06, 95, 7); slab(12.9, 29.6, .3, [2.4, .5, 1.6], .22, .5, .10, 103, 5); slab(33, 34, .9, [5, 2.6, .55], .14, -.35, .09, 110, 6); slab(-31, 33, .9, [5.2, 2.8, .6], -.12, .5, -.07, 118, 6);
     finish(one);
@@ -188,7 +191,7 @@ export async function dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI
           p.xz = c.xz + mod(p.xz - c.xz, B.xz) - B.xz * .5; float y = mod(p.y, B.y); k = smoothstep(0., .5, y) * smoothstep(B.y, B.y - 1.2, y) * (.45 + .55 * sin(uT * (1.2 + 2. * aS.y) + aS.x * 200.)); p.y = y + max(sandY(p.xz), 0.); s = .010 + .014 * aS.y * aS.y; }   // ash: flakes that turn as they fall
         else { float t = fract(uT * (.16 + .10 * aS.y) + position.y * 7.); p = vec3(0., 0., -16. + 17. * position.z); p.x = c.x + mod(position.x * 44. - c.x, 44.) - 22.; float f = breaker(p.xz).y; p.y = seaH(p.xz) + (.10 + 1.0 * aS.y) * t * (1.6 - t); p.z += t * (1.4 + 1.8 * aS.y); p.x += t * .5; k = f * smoothstep(0., .08, t) * (1. - t) * 1.5; s = .008 + .012 * position.y * (1. - .5 * t); }   // spray: off the crest, landward
         vec3 V = p - c; float d = length(V); V /= d; float a = max(dot(V, uSun), 0.), px = s * uRes.y * .74 / d, q = max(px, 1.5);
-        vC = ((vec3(5.5, 1.75, .42) * (pow(a, 5.) * .55 + pow(a, 30.) * .9) * (1. - .97 * uCov) + vec3(3.2, .74, .16) * uTot * (pow(a, 4.) * .35 + pow(a, 24.) * .8) + vec3(.10, .032, .014)) * uRise + vec3(.75, .56, .46) * pow(max(dot(V, BRK), 0.), 4.) * .22 * (1. - uRise)) * 1.9 * k * (1. - uTot * max(smoothstep(.26, .38, V.y), smoothstep(uRad * 1.1, uRad, acos(min(a, 1.))))) * min(px * px / 2.25, 1.) * smoothstep(1.2, 2.6, d) * smoothstep(17., 11., d * step(aS.x, .55));
+        vC = ((vec3(1.5, .36, .20) * (pow(a, 5.) * .55 + pow(a, 30.) * .9) * (1. - .97 * uCov) + vec3(.80, .13, .085) * uTot * (pow(a, 4.) * .35 + pow(a, 24.) * .8) + vec3(.018, .017, .020)) * uRise + vec3(.30, .24, .22) * pow(max(dot(V, BRK), 0.), 4.) * .22 * (1. - uRise)) * 1.9 * k * (1. - uTot * max(smoothstep(.26, .38, V.y), smoothstep(uRad * 1.1, uRad, acos(min(a, 1.))))) * min(px * px / 2.25, 1.) * smoothstep(1.2, 2.6, d) * smoothstep(17., 11., d * step(aS.x, .55));
         vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); gl_PointSize = q; }`}))); m.renderOrder = 1; }
   return LOW;
 }

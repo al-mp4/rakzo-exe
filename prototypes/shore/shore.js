@@ -1,52 +1,101 @@
 import {dress} from './dressing.js';
-// THE BEACH OF TRUTH (owner brief 2026-12-18; named by the owner the same day): the last area, and there is no way back. the tunnel's light lets you out on a beach at dusk, facing the sea. the red seam lies on
-// the horizon; it gathers and rises as a sun, the sky catches fire, and the moon slides across it until only a blood-red ring is left round
-// a black disk. everything is drawn by shaders that share one sky function, so the sea reflects exactly what is above. its own scene; no lights.
+import {hall} from '../music/synth.js';
+// ================================================================================================================================================
+// STOPPING THE ECLIPSE: everything there is to tune (owner brief, 2026-12-23). angles are radians in the sky: the sun and the moon are .1 in radius, and
+// .203 apart they no longer touch. "way" is how far the moon has been pushed, 0 (almost total) to 1 (out at the empty ring). the game itself: moonDial() in tasks.js
+export const ECLIPSE = {
+  spawn: [0, 42],          // where you arrive, x and z (the water is at z 0, the dial at 3.3)
+  arrive: .040,            // how far the moon's middle is from the sun's as you arrive ...
+  closest: .024,           // ... and the nearest it ever comes: a thread of sun is always left (under .021 the ring of totality begins to show)
+  creep: 45,               // seconds it takes to get there
+  hint: 14,                // seconds after you arrive: the line that says what is happening
+  // the pushing
+  out: .235,               // how far out the empty ring hangs
+  fit: .024, keep: 1.1,    // the moon has to lie this close to the ring's middle, for this many seconds
+  push: .112,              // how hard your hands push
+  pull: [.045, .070],      // how hard the sun draws it back: almost covered, and out at the ring
+  heavy: 1.35,             // how fast it loses its way: higher is stiffer
+  lane: .020, off: .060,   // stray this far to the side of the line, and this much is added to the pull
+  dir: 2.68, sway: .38, turn: 17,   // where the ring hangs (0 right, 1.57 up, 3.14 left), how far it swings to either side of that, seconds for one swing
+  mercy: {after: 4, by: .78},   // after this many surges all of it, pull, swing and precision, grows lighter by this much with each one more: nobody stays stuck
+  // the surges: it overpowers you for a while and drags the moon back. each is announced by the light and the rumble before it pulls
+  surge: {first: 1, from: .26, every: [4, 6.5], warn: 1.0, last: 2.0, fade: 1.1, pull: .16, tire: .94,   // first, every: seconds with your hands on the stone, but never before the way is from · warn: light and rumble only · then last seconds of pull, dying in fade · tire: each a little weaker
+    dim: .42, shake: .0032, rumble: .55, sound: .7, surf: .45, song: .55},                   // dim: light lost · shake: radians, 0 for none · rumble, sound: loudness (made here; surge.mp3) · surf, song: what is left of them
+  // the pictures in the sky
+  sky: {at: .55, stall: .80,                       // they begin when the way is this far, and until the last has gone the moon cannot be pushed beyond stall
+    clips: ['clip-1.mp4', 'clip-2.mp4', 'clip-3.mp4'],    // assets/video/beach/, one after another
+    sounds: ['clip-1.mp3', 'clip-2.mp3', 'clip-3.mp3'],   // assets/audio/beach/, each starts with its clip. empty or missing: the clip's own sound
+    surge: 'surge.mp3',                            // assets/audio/beach/, with every surge. empty or missing: only the rumble made here
+    opacity: .80, fade: [1.6, 1.4], gap: .5,       // how strong, seconds to come and go, seconds between two
+    up: .53, size: .72, feather: .62, colour: .30, tint: [1.0, .80, .76],   // height over the horizon, half its width, how much of it is soft edge, how much of its own colour it keeps, and the light it takes on
+    volume: .5, muffle: 1500, song: .45},          // the clips' sound, the frequency above which it is lost in the air (Hz), what is left of the song under it
+};
+// THE BEACH OF TRUTH (owner brief 2026-12-18; named by the owner the same day): the last area, and there is no way back. the tunnel's light lets you out on a beach at dusk, facing the sea. the sun stands low over
+// it and the moon has all but covered it; you hold the moon back until it lets the sun go (owner, 2026-12-23; before, you closed it yourself, and ?task=1|2|3 still do). everything is drawn by shaders that share one sky function, so the sea reflects exactly what is above. its own scene; no lights.
 // owner review 2026-12-21 ("fake, like a Roblox game"): the clouds are now a marched volume kept in a panorama; the sea is a mesh of real waves whose
 // roughness blurs what it reflects; the land is mirrored in the water; the rocks are eroded stones with a stone's surface
 
 const SKY_GLSL = `
 const vec3 BRK = vec3(.0995, .2239, -.9695);
-uniform vec3 uSun, uMoon; uniform float uRad, uRise, uCov, uTot, uSeam, uGath, uT, uMix, uHand; uniform sampler2D tCA, tCB, tNoi;
+uniform vec3 uSun, uMoon; uniform float uRad, uRise, uCov, uTot, uSeam, uGath, uT, uMix, uHand, uStr, uPic; uniform vec4 uPicS; uniform sampler2D tCA, tCB, tNoi, tPic;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(h21(i), h21(i + vec2(1., 0.)), f.x), mix(h21(i + vec2(0., 1.)), h21(i + 1.), f.x), f.y); }
 // the clouds: a panorama of the sky's upper half, light in rgb, what they let through in a. lod blurs it for rough reflections
 vec4 clouds(vec3 d, float lod){ vec2 u = vec2(atan(d.x, -d.z) / 6.28318 + .5, sqrt(clamp(d.y, 0., 1.))); return mix(textureLod(tCA, u, lod), textureLod(tCB, u, lod), uMix); }
 float ang(vec3 a, vec3 b){ return acos(clamp(dot(a, b), -1., 1.)); }
+float seam_ = 1.; const float DIM = ${ECLIPSE.surge.dim.toFixed(3)};
 vec3 sky(vec3 d, float sf){   // sf: how blurred, in radians (0: the sky itself)
   float e = max(d.y, 0.), cs = dot(d, uSun);
   vec2 hz = normalize(d.xz + 1e-5); float ca = dot(hz, normalize(uSun.xz + 1e-5));
-  // the cold dusk you arrive in, then the burning sky the sun brings up; totality deepens it toward blood, the horizon still aglow all round
-  // the arrival (owner brief 2026-12-21: Death Stranding's beach): mauve overcast, a pale break low in the cloud where the sun will come
-  float cb = max(dot(d, BRK), 0.), cg = 1. - uRise;
-  vec3 cold = mix(vec3(.085, .066, .082), vec3(.012, .012, .02), smoothstep(0., .6, e)) + vec3(.62, .4, .27) * pow(cb, 26.) * .55 + vec3(.2, .125, .125) * pow(cb, 5.) * .42;
-  vec3 warm = mix(vec3(1.05, .25, .04), vec3(.3, .055, .014), smoothstep(0., .22, e));
-  warm = mix(warm, vec3(.028, .006, .006), smoothstep(.2, .85, e));
-  warm += vec3(1.3, .3, .045) * pow(max(cs, 0.), 6.) * .9;
-  warm *= mix(1., .55 + .45 * smoothstep(.12, 0., e), uTot);
-  vec3 c = mix(cold, warm, uRise);
+  // (owner's picture, 2026-12-23: a quiet, lonely dusk.) charcoal and slate from the arrival to the end, a grey mist low over the sea; only the air close round the sun, then the ring, is crimson.
+  // the arrival keeps a faint pale break low in the cloud where the sun will come
+  float cb = max(dot(d, BRK), 0.), a = ang(d, uSun);
+  vec3 c = mix(mix(vec3(.050, .058, .068), vec3(.044, .052, .056), uRise), mix(vec3(.023, .036, .054), vec3(.019, .034, .048), uRise), smoothstep(0., .55, e));
+  c += (vec3(.083, .084, .087) * pow(cb, 22.) + vec3(.025, .027, .031) * pow(cb, 5.)) * pow(1. - uRise, 3.);
+  // it takes the grey's place there instead of lying on it: red light added to slate makes pink (owner, 2026-12-23)
+  float gl = (exp(-a * a * 17.) * .58 + exp(-a * 4.2) * .22) * uRise * (1. - .5 * uTot) * (1. - .55 * uStr); c = c * (1. - gl) * (1. - gl) + vec3(.260, .0125, .0080) * gl;
   // ice, far above the clouds: long combed streaks that take the sun's colour first
   if (d.y > 0.) { vec2 q = mat2(.92, .39, -.39, .92) * d.xz / (d.y + .16); float lo = log2(1. + sf * 260.), st = textureLod(tNoi, q * vec2(.035, .16) + vec2(uT * .00012, .3), lo).r, comb = textureLod(tNoi, q * vec2(.06, .9) + st * .12, lo + .5).r;
-    float ice = smoothstep(.44, .72, st) * smoothstep(.25, .75, comb) * smoothstep(.02, .20, d.y); c += ice * mix(vec3(.11, .083, .098) + vec3(.40, .26, .18) * pow(cb, 9.), vec3(.42, .095, .030) + vec3(1.5, .52, .14) * pow(max(cs, 0.), 9.), uRise) * (1. - .75 * uTot); }
-  float a = ang(d, uSun); vec4 cl = mix(vec4(0., 0., 0., 1.), clouds(d, log2(1. + sf * 340.)), smoothstep(-.002, .012, d.y));
+    float ice = smoothstep(.44, .72, st) * smoothstep(.25, .75, comb) * smoothstep(.02, .20, d.y); c += ice * ((vec3(.022, .022, .029) + vec3(.062, .064, .067) * pow(cb, 9.)) * pow(1. - uRise, 3.) + (vec3(.011, .013, .016) + vec3(.17, .0085, .0055) * pow(max(cs, 0.), 18.)) * uRise) * (1. - .6 * uTot); }
+  vec4 cl = mix(vec4(0., 0., 0., 1.), clouds(d, log2(1. + sf * 340.)), smoothstep(-.002, .012, d.y) * (1. - .45 * uRise));   // they thin to a haze as the sun comes
   // the seam: the red line on the horizon. as the sun comes it gathers toward it
   float lw = 1. / 520. + sf * .8, line = exp(-abs(d.y) / lw) * 1.6 / (520. * lw) + exp(-abs(d.y) * 60. / (1. + sf * 30.)) * .14;
-  c += vec3(2.4, .2, .13) * line * uSeam * mix(1., pow(max(ca, 0.), 40.) * 2.2 + .25, uGath);
+  c += vec3(1.25, .09, .065) * seam_ * line * uSeam * mix(1., pow(max(ca, 0.), 40.) * 2.2 + .25, uGath) * (1. - .97 * uRise);
   // the sun, its halo dimmed as the moon covers it
-  float disk = smoothstep(uRad + sf, uRad * .985 - sf, a) * step(0., d.y);
-  vec3 sc = mix(vec3(4.5, 1.4, .2), vec3(7., 3.2, .9), max(1. - pow(a / uRad, 2.), 0.));
-  float am = ang(d, uMoon), mr = uRad * 1.015, moon = smoothstep(mr + sf, mr * .99 - sf, am);
-  c += vec3(1.8, .38, .05) * exp(-max(a - uRad, 0.) * 14.) * smoothstep(uRad - sf, uRad + .001, a) * .7 * uRise * (1. - .85 * uCov);
-  c = mix(c, sc, disk * (1. - moon) * step(-uRad * 1.2, uSun.y) * smoothstep(.06, .02, sf));
-  // the moon: a black disk, faint against the bright sky until it meets the sun; then only the ring is left
-  c *= 1. - moon * mix(max(.08 * uRise, .8 * uHand), .995, smoothstep(0., .25, uCov));
-  c = c * cl.a + cl.rgb;
+  float disk = smoothstep(uRad * 1.015 + sf, uRad * .94 - sf, a) * step(0., d.y);
+  vec3 sc = mix(vec3(.50, .012, .006), vec3(1.12, .026, .009), pow(max(1. - pow(a / uRad, 2.), 0.), .8));   // an ember seen through mist, darker and redder toward its rim, never darker than the glow behind it
+  float nt = smoothstep(.62, .86, uCov) * (1. - uTot);   // nearly total: the disk goes black, and its rim catches
+  float am = ang(d, uMoon), mr = uRad * 1.015, moon = smoothstep(mr + sf, mr * mix(.90, .99, uTot) - sf, am);
+  c += vec3(.62, .040, .018) * exp(-max(a - uRad, 0.) * mix(13., 27., uStr)) * mix(.42, .80, uStr) * uRise * (1. - .85 * uCov);
+  c = mix(c, max(sc, c), disk * (1. - moon) * step(-uRad * 1.2, uSun.y) * smoothstep(.06, .02, sf));
+  // the pictures: thrown on the air up there, behind the moon and among the clouds, so the sea and the wet sand give them back too. uPicS: sine and cosine of their height, half their width and height
+  float pk = 0.; vec3 pic = vec3(0.); if (uPic > .001) { float w = d.y * uPicS.x - d.z * uPicS.y; if (w > .2) { vec2 q = vec2(d.x, d.y * uPicS.y + d.z * uPicS.x) / w / uPicS.zw; if (max(abs(q.x), abs(q.y)) < 1.) {
+    vec4 t = textureLod(tPic, q * .5 + .5, log2(1. + sf * 420.)); pk = uPic; pic = t.rgb * pk; c = c * (1. - .55 * t.a * pk) + pic * .5; } } }
+  // the moon: a dark disk, faint until it meets the sun, then with the lit air in front of it; only at the ring is it black
+  c *= 1. - moon * mix(max(.30 * uRise, .8 * uHand), mix(.74, .93, max(uTot, nt)), smoothstep(0., .25, uCov));
+  // the sun behind it wraps a little way in over its edge
+  float in_ = max(mr - am, 0.) / uRad; c += vec3(.95, .034, .012) * moon * exp(-a * a / (uRad * uRad) * .55) * (exp(-in_ * 9.) * .62 + exp(-in_ * 2.6) * .20) * uRise * (1. - uTot) * (1. - .85 * nt);
+  c = c * cl.a + cl.rgb * (1. - .8 * moon * smoothstep(0., .25, uCov)) + pic * .5 * (1. - moon);
   float r = max(am - mr, 0.) + sf * .5;
-  c += vec3(1.5, .62, .3) * exp(-abs(am - mr) * 330. / (1. + sf * 200.)) * uHand * (1. - uTot) * (.35 + .65 * uCov);   // while you hold it the moon has an edge of light, so it can be seen against any cloud
-  c += (vec3(3., .32, .05) * (exp(-r * 55.) * 1.6 + exp(-r * 14.) * .45) + vec3(5., 1.4, .2) * exp(-r * 260.) * 1.6) * (1. - moon) * uTot * (.93 + .07 * sin(uT * .5)) * mix(1., cl.a, .7);
+  c += mix(vec3(.60, .64, .70), vec3(1.1, .060, .028), smoothstep(0., .2, uCov)) * exp(-abs(am - mr) * mix(330., 150., uCov) / (1. + sf * 200.)) * max(uHand, .07 * uRise) * (1. - uTot) * (.35 + .65 * uCov) * (1. + 1.3 * uStr);   // the moon's edge catches a little light, more while you hold it: against so dark a sky it would be lost without
+  // the ring: a thread of light, a little fuller low on the left, and a small red glow about it
+  vec3 off = d - uMoon; float limb = .78 + .22 * clamp(dot(vec2(dot(off, normalize(vec3(-uMoon.z, 0., uMoon.x))), off.y) / max(am, .001), vec2(-.86, -.5)), -1., 1.);
+  c += (vec3(1.5, .15, .10) * (exp(-r * 60.) * .24 + exp(-r * 11.) * .045) + vec3(4.4, .72, .44) * exp(-r * 400.) * 1.35 * limb) * (1. - moon) * uTot * (.93 + .07 * sin(uT * .5)) * mix(1., cl.a, .5);
+  // nearly total: the same thread, red and burning, strongest where the sun still shows; and a corona that draws in tight when the eclipse surges
+  if (nt > 0.) { float side = dot(normalize(off + 1e-5), normalize(uSun - uMoon + 1e-5)); c += nt * uRise * (1. - moon) * (vec3(1.5, .050, .022) * exp(-r * mix(24., 58., uStr)) * mix(.20, .34, uStr) + vec3(3.6, .105, .046) * exp(-r * mix(300., 210., uStr)) * (.22 + .9 * smoothstep(-.5, 1., side)) * mix(.9, 1.5, uStr)) * mix(1., cl.a, .5); }
+  c *= 1. - DIM * uStr * smoothstep(.12, .50, a);   // a surge takes the light, but not from the sun
   return c;
-}`;
+}
+// the air low over the sea in that direction, without the red line that lies behind it: what far things fade into
+vec3 murk(vec3 V, float y, float sf){ seam_ = 0.; vec3 c = sky(normalize(vec3(V.x, y, V.z)), sf); seam_ = 1.; return c; }
+// the light on everything that lies here: the dusk from above, and a little warmth from the sea's side. SUNL: the low sun itself, dim through the mist
+const vec3 SUNL = vec3(.80, .085, .040);
+vec3 air(vec3 N){ return mix(vec3(.330, .385, .450) * (.42 + .58 * N.y) + vec3(.66, .550, .520) * pow(max(dot(N, BRK) * .7 + .3, 0.), 1.5),
+    (vec3(.330, .392, .450) * (.42 + .58 * N.y) + vec3(.40, .080, .050) * pow(max(dot(N, uSun) * .6 + .4, 0.), 2.)) * (1. - .15 * uTot), uRise) * (1. - DIM * uStr); }
+vec3 sunOn(vec3 N, vec3 N0){ return SUNL * uRise * (1. - .95 * uCov) * max(dot(N, uSun), 0.) * smoothstep(-.03, .25, dot(N0, uSun)); }`;
+// 8 bits have too few steps for a dusk this dark: noise a level or two either way, triangular, each channel its own, laid on in the display's own steps (its curve is near a square root)
+const DITH = `vec3 dith(vec3 c){ vec2 q = gl_FragCoord.xy + floor(fract(uT * 3.7) * 61.); vec3 n = vec3(h21(q), h21(q + 17.), h21(q + 41.)) + vec3(h21(q + 5.), h21(q + 29.), h21(q + 67.)) - 1.; c = sqrt(max(c, 0.)) + n * 2. / 255.; c = max(c, 0.); return c * c; }\n`;
 
 // the beach's height (the shader's sandY, in js): a gentle slope up from the water, its edge wavering so the waterline is not a ruled line
 const sandY = (x, z) => (z < 30 ? z * .035 : 1.05 + (z - 30) * .012) + (.03 * Math.sin(x * .21) + .02 * Math.sin(x * .53 + 1.3)) * Math.max(0, Math.min(1, (9 - z) / 9)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, (9 - z) / 9)));
@@ -66,23 +115,35 @@ export async function buildShore({THREE, renderer, audio}){
   const scene = new THREE.Scene();
   const RAD = .1, U = {uSun: {value: new THREE.Vector3(0, -.2, -1).normalize()}, uMoon: {value: new THREE.Vector3(0, 1, 0)}, uRad: {value: RAD},
     uRise: {value: 0}, uCov: {value: 0}, uTot: {value: 0}, uSeam: {value: 1}, uGath: {value: 0}, uT: {value: 0},
-    uMix: {value: 0}, uHand: {value: 0}, tCA: {value: null}, tCB: {value: null}, tNoi: {value: null}, tWav: {value: null}, tMir: {value: null}, tShd: {value: null}, uRes: {value: new THREE.Vector2(1, 1)}, uMir: {value: 0}};
+    uMix: {value: 0}, uHand: {value: 0}, uStr: {value: 0}, uPic: {value: 0}, uPicS: {value: new THREE.Vector4()}, tPic: {value: null}, tCA: {value: null}, tCB: {value: null}, tNoi: {value: null}, tWav: {value: null}, tMir: {value: null}, tShd: {value: null}, uRes: {value: new THREE.Vector2(1, 1)}, uMir: {value: 0}};
   const qCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
   const pass = (frag, uniforms = {}) => new THREE.ShaderMaterial({uniforms, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'varying vec2 v;\n' + frag, depthTest: false, depthWrite: false});
   const draw = (m, rt, layer) => { const old = renderer.getRenderTarget(), ac = renderer.autoClear; quad.material = m; renderer.autoClear = false; renderer.setRenderTarget(rt, layer); renderer.render(quad, qCam); renderer.setRenderTarget(old); renderer.autoClear = ac; };
   // the beach is built while you walk through Threshold, so it gives way: each shader is waited for without holding the page, and a frame gets through between steps
   const rest = () => new Promise(r => setTimeout(r, 8)), warm = async (m, rt) => { const old = renderer.getRenderTarget(); quad.material = m; renderer.setRenderTarget(rt); renderer.compile(quad, qCam); renderer.setRenderTarget(old);
     const p = renderer.properties.get(m).currentProgram; for (let i = 0; p && !p.isReady() && i < 400; i++) await new Promise(r => setTimeout(r, 25)); };
-  const tex = async (n, frag) => { const rt = new THREE.WebGLRenderTarget(n, n, {type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 8}); const m = pass(HASHES + frag); await warm(m, rt); draw(m, rt); m.dispose(); return rt.texture; };
+  const tex = async (n, frag, uniforms) => { const rt = new THREE.WebGLRenderTarget(n, n, {type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 8}); rt.texture.addEventListener('dispose', () => rt.dispose()); const m = pass(HASHES + frag, uniforms); await warm(m, rt); draw(m, rt); m.dispose(); return rt.texture; };
+  // a height, H(u) read from tN, made into slopes (rg) with the height kept (b)
+  const relief = (src, H) => tex(1024, `uniform sampler2D tN; float H(vec2 u){ ${H} } void main(){ float e = 1. / 1024.; gl_FragColor = vec4(vec2(H(v + vec2(e, 0.)) - H(v - vec2(e, 0.)), H(v + vec2(0., e)) - H(v - vec2(0., e))) * 512., H(v), 1.); }`, {tN: {value: src}});
   // r: soft noise, g: the lace foam leaves on water, b: broken stone, a: fine grain
   U.tNoi.value = await tex(1024, `void main(){ vec3 p = vec3(v, .3), w = p + vec3(fb3(p, 4.) - .5, fb3(p + .31, 4.) - .5, 0.) * .11;
     vec2 a = wor(w, 9.), b = wor(w + .37, 21.), c = wor(p + .11, 48.);
     float lace = max(smoothstep(.2, .02, a.y - a.x), max(.8 * smoothstep(.22, .02, b.y - b.x), .55 * smoothstep(.3, .05, c.y - c.x)));
     vec2 s = wor(w, 5.), t = wor(w + .7, 13.); float stone = .5 * smoothstep(0., .45, s.y - s.x) + .28 * smoothstep(0., .5, t.y - t.x) + .3 * fb3(p, 16.);
     gl_FragColor = vec4(fb3(p, 4.), lace, stone, vn3(p * 256., 256.) * .5 + vn3(p * 128., 128.) * .5); }`);
-  // broken stone's slopes (rg) and height (b), for the rocks
-  { const src = U.tNoi.value, m = pass('uniform sampler2D tN;float H(vec2 u){vec4 t=textureLod(tN,u,0.);return t.b*.75+t.r*.45;}void main(){float e=1./1024.;gl_FragColor=vec4(vec2(H(v+vec2(e,0.))-H(v-vec2(e,0.)),H(v+vec2(0.,e))-H(v-vec2(0.,e)))*512.,H(v),1.);}', {tN: {value: src}});
-    const rt = new THREE.WebGLRenderTarget(1024, 1024, {type: THREE.HalfFloatType, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 8}); await warm(m, rt); draw(m, rt); m.dispose(); U.tRoc = {value: rt.texture}; }
+  // broken stone, for the concrete
+  U.tRoc = {value: await relief(U.tNoi.value, 'vec4 t = textureLod(tN, u, 0.); return t.b * .75 + t.r * .45;')};
+  // basalt (owner, 2026-12-23): it breaks along upright joints into plates, each tilted its own way, small ones within the large, with deep cracks between and a pitted face
+  { const h = await tex(1024, `vec2 plate(vec2 q, vec2 per, float s){ vec2 g = q * per, i = floor(g), f = fract(g); float a = 9., b = 9., h = 0.;
+      for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) { vec2 o = vec2(x, y); vec3 r = h3(vec3(mod(i + o, per), s)); vec2 d = o + .05 + r.xy * .9 - f; float l = dot(d, d); if (l < a) { b = a; a = l; h = r.z + dot(d, h3(vec3(mod(i + o, per), s + 7.)).xy - .5) * 1.3; } else if (l < b) b = l; }
+      return vec2(h, sqrt(b) - sqrt(a)); }
+    void main(){ vec3 p = vec3(v, .3); vec2 w = v + vec2(fb3(p, 5.) - .5, fb3(p + .31, 5.) - .5) * .045;
+      vec2 A = plate(w, vec2(5., 2.), 1.), B = plate(w + .13, vec2(12., 6.), 2.), D = plate(w + .37, vec2(37., 25.), 3.); vec3 w3 = vec3(w, .3); float rg = 1. - abs(fb3(p + .6, 11.) * 2. - 1.);
+      gl_FragColor = vec4(.46 * A.x * mix(.35, 1., smoothstep(0., .05, A.y)) + .29 * B.x * mix(.45, 1., smoothstep(0., .07, B.y)) + .12 * D.x * mix(.6, 1., smoothstep(0., .12, D.y)) + .13 * rg + .06 * vn3(p * 128., 128.) - .09 * smoothstep(.34, .12, wor(w3, 34.).x)); }`);
+    U.tCrg = {value: await relief(h, 'return textureLod(tN, u, 0.).r;')}; h.dispose(); }
+  // bark: furrows that part and join along the grain, finer ones between them, plates of it standing proud, then the fibres. one turn wide, 4 m long
+  U.tBrk = {value: await relief(U.tNoi.value, `float w = textureLod(tN, u, 0.).r; u.x += (w - .5) * .35;
+    return .5 + .30 * w - .78 * textureLod(tN, u, 1.5).g - .26 * textureLod(tN, vec2(u.x * 2. + .4, u.y * 2.), 1.5).g + .24 * textureLod(tN, vec2(u.x, u.y), 1.).b + .12 * textureLod(tN, u, 0.).a;`)};
   // the wind's ripples: slopes in rg, their squares in b, so a mip knows how rough the water it averages is
   U.tWav.value = await tex(512, `void main(){ vec2 g = vec2(0.); for (int i = 0; i < 64; i++) { float f = float(i), k = 2. + 34. * pow(h1(vec3(f, 1., 2.)), 1.7), a = (h1(vec3(f, 3., 4.)) - .5) * 2.5;
       vec2 q = floor(vec2(sin(a), cos(a)) * k + .5); float l = max(length(q), 1.); g += q / l * cos(6.28318 * (dot(q, v) + h1(vec3(f, 5., 6.)))) * pow(l, -.35); } g *= .115; gl_FragColor = vec4(g, dot(g, g), 1.); }`);
@@ -109,8 +170,8 @@ export async function buildShore({THREE, renderer, audio}){
       float jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453), hz = exp(-pow(az / .42, 2.)) * smoothstep(.75, .3, dy);
       // the light: a pale break low over the sea at first, then the sun itself, always from low in front
       vec3 sd = normalize(mix(vec3(.0995, .2, -.9695), vec3(uSun.x, max(uSun.y, 0.) + .06, uSun.z), uRise));
-      vec3 sc = mix(vec3(1.28, .87, .63), vec3(4.6, 1.25, .26), uRise) * (1. - .93 * uTot), low = mix(vec3(.052, .039, .049), vec3(.16, .034, .014), uRise) * (1. - .55 * uTot), top = mix(vec3(.034, .03, .044), vec3(.05, .013, .013), uRise) * (1. - .5 * uTot);
-      float c = dot(d, sd), ph = hg(c, .72) * .62 + hg(c, -.15) * .7;
+      float c = dot(d, sd); vec3 sc = (vec3(.242, .248, .258) * pow(1. - uRise, 3.) + mix(vec3(.080, .093, .107), vec3(.55, .020, .012), smoothstep(.925, .99, c)) * uRise) * (1. - .88 * uTot), low = mix(vec3(.034, .038, .045), vec3(.030, .034, .037), uRise), top = mix(vec3(.022, .028, .038), vec3(.018, .026, .034), uRise);
+      float ph = hg(c, .72) * .62 + hg(c, -.15) * .7;
       for (int i = 0; i < 84; i++) { vec3 p = d * (t0 + (float(i) + jit) * dt); p.y += dot(p.xz, p.xz) / (2. * R0);
         float n = dens(p, hz, true); if (n <= .002) continue; float y = (p.y - H0) / (H1 - H0), o = 0., l = .09;
         for (int k = 0; k < 5; k++) { o += dens(p + sd * l, hz, k < 2) * l * 6.75; l *= 1.85; }
@@ -126,37 +187,38 @@ export async function buildShore({THREE, renderer, audio}){
   // centroid: where a pixel only grazes a sliver of rock, its place would otherwise be reckoned from beyond the sliver's edge, far out to sea, and it takes the bright sky's
   // colour for one frame. those were the lights that flashed in the mountains (owner, 2026-12-21)
   const cen = t => t.replace(/\bvarying /g, 'centroid varying ');
-  const mat = (frag, extra = {}) => new THREE.ShaderMaterial({uniforms: U, ...extra, vertexShader: cen(extra.vertexShader || VS), fragmentShader: cen(SKY_GLSL + 'varying vec3 vW;\n' + frag)});
+  const mat = (frag, extra = {}) => new THREE.ShaderMaterial({uniforms: U, ...extra, vertexShader: cen(extra.vertexShader || VS), fragmentShader: cen(SKY_GLSL + DITH + 'varying vec3 vW;\n' + frag)});
   const WAVES = `float sandY(vec2 p){ return (p.y < 30. ? p.y * .035 : 1.05 + (p.y - 30.) * .012) + (.03 * sin(p.x * .21) + .02 * sin(p.x * .53 + 1.3)) * smoothstep(9., 0., p.y); }
     float swash(float x){ return 1.75 + 1.35 * sin(uT * .42 + x * .03) + (textureLod(tNoi, vec2(x * .02, uT * .012), 0.).r - .5) * 1.6; }
     // the swell, and the breakers: a line of water that steepens as it nears the beach and falls. x its height, y the foam on it
     float wob(float x){ return (textureLod(tNoi, vec2(x * .0045, .37), 2.).r - .5) * 26.; }
     vec2 breaker(vec2 p){ float sh = -p.y, f = (sh + uT * 1.5 + wob(p.x)) / 12.5, id = floor(f); f = fract(f); float on = smoothstep(.2, .55, textureLod(tNoi, vec2(p.x * .011 + id * .37, id * .61), 1.).r + .1);
       float am = smoothstep(-1., 5., sh) * smoothstep(44., 13., sh) * on, h = smoothstep(0., .1, f) * exp(-max(f - .1, 0.) * 7.);
-      return vec2(h * am * .52, smoothstep(0., .05, f) * exp(-max(f - .1, 0.) * 4.2) * smoothstep(19., 9., sh) * smoothstep(-1.5, 1., sh) * on); }
-    float swell(vec2 p){ return smoothstep(2., 60., -p.y) * (.2 * sin(dot(p, vec2(.045, .2)) - uT * 1.42) + .13 * sin(dot(p, vec2(-.12, .31)) - uT * 1.83 + 1.) + .07 * sin(dot(p, vec2(.29, .52)) - uT * 2.4 + 2.)); }
+      return vec2(h * am * .34, smoothstep(0., .05, f) * exp(-max(f - .1, 0.) * 4.2) * smoothstep(19., 9., sh) * smoothstep(-1.5, 1., sh) * on); }
+    float swell(vec2 p){ return smoothstep(2., 60., -p.y) * (.12 * sin(dot(p, vec2(.045, .2)) - uT * 1.42) + .08 * sin(dot(p, vec2(-.12, .31)) - uT * 1.83 + 1.) + .045 * sin(dot(p, vec2(.29, .52)) - uT * 2.4 + 2.)); }
     float seaH(vec2 p){ return swell(p) + (p.y > -50. ? breaker(p).x : 0.); }`;
   const BEACH = WAVES + `
     uniform sampler2D tWav, tMir, tShd; uniform vec2 uRes; uniform float uMir;
-    // the wind's ripples at three sizes, drifting in; xy the slope, z the mean square of what this pixel cannot show
-    vec3 ripples(vec2 p){ vec3 a = texture2D(tWav, p / 41. - uT * vec2(.004, .011)).xyz, b = texture2D(tWav, mat2(.8, -.6, .6, .8) * p / 13.7 - uT * vec2(-.013, .024)).xyz, c = texture2D(tWav, mat2(.5, .866, -.866, .5) * p / 3.9 - uT * vec2(.05, .061)).xyz;
-      vec3 v2 = max(vec3(a.z - dot(a.xy, a.xy), b.z - dot(b.xy, b.xy), c.z - dot(c.xy, c.xy)), 0.);
-      return vec3(a.xy * .55 + mat2(.8, .6, -.6, .8) * b.xy * .7 + mat2(.5, -.866, .866, .5) * c.xy * .6, dot(v2, vec3(.3, .49, .36))); }
+    // the wind's ripples at four sizes, the finest a hand long, drifting in; xy the slope, z the mean square of what this pixel cannot show
+    vec3 ripples(vec2 p){ vec3 a = texture2D(tWav, p / 41. - uT * vec2(.004, .011)).xyz, b = texture2D(tWav, mat2(.8, -.6, .6, .8) * p / 13.7 - uT * vec2(-.013, .024)).xyz, c = texture2D(tWav, mat2(.5, .866, -.866, .5) * p / 3.9 - uT * vec2(.05, .061)).xyz, f = texture2D(tWav, mat2(.94, -.34, .34, .94) * p / 1.27 - uT * vec2(-.09, .14)).xyz;
+      vec3 v2 = max(vec3(a.z - dot(a.xy, a.xy), b.z - dot(b.xy, b.xy), c.z - dot(c.xy, c.xy)), 0.); float vf = max(f.z - dot(f.xy, f.xy), 0.);
+      return vec3(a.xy * .55 + mat2(.8, .6, -.6, .8) * b.xy * .7 + mat2(.5, -.866, .866, .5) * c.xy * .6 + mat2(.94, .34, -.34, .94) * f.xy * .55, dot(v2, vec3(.3, .49, .36)) + vf * .3); }
     // what lies above, seen in water: the sky blurred by the water's roughness, and the land mirrored over it
     vec3 reflected(vec3 V, vec3 N, float s2, float bend){ vec3 R = reflect(V, N); R.y = abs(R.y) + .002; float w = sqrt(s2);
       vec3 c = sky(normalize(R), .012 + w * 1.1); vec4 m = textureLod(tMir, gl_FragCoord.xy / uRes + vec2(N.x, -abs(N.z) * .6) * bend, clamp(w * 22., 0., 5.)); return mix(c, m.rgb / max(m.a, .001), clamp(m.a, 0., 1.)); }
     float fresnel(float c, float s2){ return .02 + .98 * pow(1. - c, 5. * exp(-2.7 * sqrt(s2))) / (1. + 22.7 * pow(s2, .75)); }
     // the path of light the sun lays on rough water: how many of its facets are turned to throw the sun at you
     vec3 path(vec3 V, vec3 N, float s2, float F){ vec3 H = normalize(uSun - V); vec2 q = H.xz / H.y - N.xz / N.y; float k = smoothstep(.02, .06, .012 + sqrt(s2) * 1.1); s2 += .0016; float D = exp(-dot(q, q) / s2) / (3.1416 * s2 * pow(H.y, 4.));
-      return (vec3(6., 1.9, .34) * (1. - uCov) * uRise + vec3(3., .5, .12) * .16 * uTot) * F * D * k * .0314 / (4. * max(dot(-V, N), .06)) * smoothstep(-.1, .02, uSun.y); }
-    vec3 foamC(){ return mix(vec3(.19, .175, .185), vec3(.85, .33, .13), uRise) * (1. - .75 * uTot); }
+      return (vec3(2.2, .20, .095) * (1. - uCov) * uRise + vec3(.70, .078, .056) * uTot) * F * D * k * .0314 / (4. * max(dot(-V, N), .06)) * smoothstep(-.1, .02, uSun.y); }
+    vec3 foamC(){ return mix(vec3(.135, .148, .165), vec3(.125, .134, .148), uRise) * (1. - .25 * uTot) * (1. - DIM * uStr); }
     // the air between here and there, by distance alone
-    float far(float d){ return 1. - exp(-max(d - 60., 0.) * .0019); }
+    float far(float d){ return 1. - exp(-max(d - 60., 0.) * .0030); }
     // sea mist: thick along the ground, thinning upward; it takes the colour of the sky low down behind it
-    vec3 mist(vec3 c, vec3 V, float d, float y){ return mix(c, mix(sky(normalize(vec3(V.x, mix(.075, .018, uRise), V.z)), .08), vec3(.05, .042, .055), .35 * (1. - uRise)) * .9, (1. - exp(-max(d - 9., 0.) * .0078)) * mix(1., .55, uRise) * exp(-max(y, 0.) * .03)); }`;
+    vec3 mist(vec3 c, vec3 V, float d, float y){ return mix(c, murk(V, .07, .08) * .9, (1. - exp(-max(d - 9., 0.) * .0078)) * mix(1., .8, uRise) * exp(-max(y, 0.) * .03)); }`;
 
+  const PC = ECLIPSE.sky;
   // the sky dome
-  const skyM = mat('void main(){ gl_FragColor = vec4(sky(normalize(vW - cameraPosition), 0.) * (1. + (h21(gl_FragCoord.xy) - .5) * .012), 1.); }', {side: THREE.BackSide, depthWrite: false});
+  const skyM = mat('void main(){ gl_FragColor = vec4(dith(sky(normalize(vW - cameraPosition), 0.)), 1.); }', {side: THREE.BackSide, depthWrite: false});
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3500, 48, 24), skyM); dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
 
   // the sea: a mesh, fine by the beach and coarser to the horizon, carrying the swell and the breakers; ripples below its grain are slopes in a texture
@@ -169,55 +231,60 @@ export async function buildShore({THREE, renderer, audio}){
       float e = .12 + dist * .004, h0 = seaH(p), near = smoothstep(150., 60., dist); vec2 g = vec2(seaH(p + vec2(e, 0.)) - h0, seaH(p + vec2(0., e)) - h0) / e * near;
       vec3 w = ripples(p); float calm = mix(.35, 1., smoothstep(0., 1.2, depth)) * mix(.5, 1., textureLod(tNoi, p * .006 + uT * .001, 1.).r * 1.3); g += w.xy * calm; float s2 = w.z * calm * calm + .0006 + (1. - near) * .004;
       vec3 N = normalize(vec3(-g.x, 1., -g.y)); float c = max(dot(-V, N), .02), F = fresnel(c, s2);
-      vec3 body = mix(vec3(.0085, .0095, .013), vec3(.03, .0085, .0035), uRise) * (1. - .5 * uTot);
-      body += mix(vec3(.05, .05, .055), vec3(.3, .075, .016), uRise) * (1. - .8 * uTot) * smoothstep(.12, .6, h0) * pow(1. - abs(V.y), 3.) * 1.1;   // light through a crest
-      body = mix(body, mix(vec3(.02, .019, .023), vec3(.06, .02, .01), uRise), exp(-depth * 5.));                                                    // the bed in the shallows
-      vec3 col = body * (1. - F) + reflected(V, N, s2, .05) * F + path(V, N, s2, F);
+      vec3 body = vec3(.0095, .0150, .0175);
+      body += mix(vec3(.026, .030, .034), vec3(.040, .021, .021), uRise) * (1. - .5 * uTot) * smoothstep(.08, .4, h0) * pow(1. - abs(V.y), 3.) * 1.1;   // light through a crest
+      body = mix(body, vec3(.0130, .0155, .0170), exp(-depth * 5.));                                                    // the bed in the shallows
+      // the sun's path is not a sheet: it breaks into short level glints that come and go, finer the nearer they are; far out they are finer than a pixel and even out by themselves
+      float gl = texture2D(tNoi, p * vec2(.12, .62) + uT * vec2(.011, .031)).r * .55 + texture2D(tNoi, p * vec2(.5, 2.7) - uT * vec2(.05, .09)).r * .45;
+      vec3 col = body * (1. - F) + reflected(V, N, s2, .05) * F + path(V, N, s2, F) * (.22 + 1.9 * smoothstep(.42, .66, gl));
       // foam: thrown up on the breaking face, then left behind as lace that thins and tears
-      vec2 bk = p.y > -50. ? breaker(p) : vec2(0.), fp = p + g * .4; float lace = texture2D(tNoi, fp * .11 + vec2(0., uT * .004)).g * .62 + texture2D(tNoi, fp.yx * .29).g * .38, th = texture2D(tNoi, p * .035).r;
-      float am = clamp(bk.y * (.2 + 1.3 * smoothstep(.36, .66, th)), 0., .92) * mix(.55, 1., smoothstep(.03, .3, depth)), fm = smoothstep(1. - am, 1.3 - am * .7, lace + .12 * am);
-      fm = max(fm, smoothstep(.74, 1., bk.y + (lace - .5) * .35) * .9 * smoothstep(.1, .35, depth)) * smoothstep(90., 40., dist);
-      col = mix(col, foamC() * (.55 + .45 * clamp(.5 - N.z * 1.2, 0., 1.)) * (.45 + .5 * texture2D(tNoi, p * .9).a + .45 * lace), fm * .85);
-      float hr = smoothstep(200., 1200., dist); col = mix(col, sky(normalize(vec3(V.x, mix(.03, .004, hr), V.z)), mix(.05, .01, hr)), max(smoothstep(350., 2200., dist) * .8, far(dist) * .42));   // the far sea melts into the horizon's glow, through the haze the land stands in
-      gl_FragColor = vec4(col, smoothstep(0., .13, depth));   // its edge thins away over the wet sand
+      vec2 bk = p.y > -50. ? breaker(p) : vec2(0.), fp = p + g * .4; float lace = texture2D(tNoi, fp * .11 + vec2(0., uT * .004), .7).g * .55 + texture2D(tNoi, fp.yx * .29, .7).g * .30 + texture2D(tNoi, fp * .83).a * .22, th = texture2D(tNoi, p * .035).r;
+      float am = clamp(bk.y * (.05 + 1.1 * smoothstep(.40, .68, th)), 0., .85) * mix(.55, 1., smoothstep(.03, .3, depth)), fm = smoothstep(1. - am, 1.45 - am * .7, lace + .12 * am);
+      fm = max(fm, smoothstep(.74, 1.1, bk.y + (lace - .5) * .5) * .75 * smoothstep(.1, .35, depth)) * smoothstep(90., 40., dist);
+      col = mix(col, foamC() * (.55 + .45 * clamp(.5 - N.z * 1.2, 0., 1.)) * (.45 + .5 * texture2D(tNoi, p * .9).a + .45 * lace), fm * .72);
+      float hr = smoothstep(200., 1200., dist); col = mix(col, sky(normalize(vec3(V.x, mix(.03, .004, hr), V.z)), mix(.05, .02, hr)), max(smoothstep(200., 1500., dist) * .9, far(dist) * .5));   // the far sea melts into the horizon's glow, through the haze the land stands in
+      gl_FragColor = vec4(dith(col), smoothstep(0., .13, depth));   // its edge thins away over the wet sand
     }`, {transparent: true, side: THREE.DoubleSide, vertexShader: SKY_GLSL + WAVES + 'varying vec3 vW;void main(){vec3 p=position;p.y=seaH(p.xz)*smoothstep(400.,150.,-p.z);vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}'}));
   sea.renderOrder = -.5; sea.frustumCulled = false; scene.add(sea);
 
-  // the beach: dry black sand, the wet band the swash leaves glossy, pools, the swash itself running up and back with its lace of foam
+  // the beach: black volcanic sand. one thing, how much water is in it, makes everything else (owner, 2026-12-23): where the swash has just been it is glossy; higher up the gloss goes first,
+  // the sand still dark; past the tide line it is pale, dry and porous. on it pools, and the swash itself running up and back with its lace of foam
   const sandG = new THREE.PlaneGeometry(900, 260, 450, 130); sandG.rotateX(-Math.PI / 2); sandG.translate(0, 0, 124);
   { const ps = sandG.attributes.position; for (let i = 0; i < ps.count; i++) { const z = ps.getZ(i); ps.setY(i, sandY(ps.getX(i), z)); } sandG.computeVertexNormals(); }
   const sand = new THREE.Mesh(sandG, mat(BEACH + `
-    float hgt(vec2 p){ return texture2D(tNoi, p * vec2(.045, .16)).r * .10 + texture2D(tNoi, p * .37).r * .035 + texture2D(tNoi, p * 1.9).a * .004; }
+    // a texture read twice, turned and at another size, one giving way to the other in patches as wide as a few strides: its own repeat never lines up
+    vec4 loose(vec2 p, float k, float m){ vec4 a = texture2D(tNoi, p * k), b = texture2D(tNoi, mat2(.79, .613, -.613, .79) * p * k * .717 + .37); return (mix(a, b, m) - .5) / sqrt(m * m + (1. - m) * (1. - m)) + .5; }
+    float hgt(vec2 p, float m){ return texture2D(tNoi, p * vec2(.045, .16)).r * .10 + texture2D(tNoi, p * .37).r * .035 + loose(p, 1.9, m).a * .0052; }
     void main(){
       vec2 p = vW.xz; vec3 V = vW - cameraPosition; float dist = length(V); V /= dist;
       vec4 sh = abs(p.x) < 64. && p.y > -6. && p.y < 28. ? texture2D(tShd, vec2((p.x + 64.) / 128., (p.y + 6.) / 34.)) : vec4(0.);
-      float n0 = texture2D(tNoi, p * .31).r, pl = texture2D(tNoi, p * vec2(.021, .05) + .2).r + sh.r * .13, s = swash(p.x), en = (n0 - .5) * .5;
-      float pool = smoothstep(.60, .635, pl) * smoothstep(27., 16., p.y) * smoothstep(1., 4., p.y), wet = max(smoothstep(11., 3., p.y + en * 6.), smoothstep(.40, .60, pl) * smoothstep(30., 17., p.y)), sheet = smoothstep(s + .05, s - .5, p.y + en), fl = max(pool, sheet);
-      float e = .02 + dist * .002, h0 = hgt(p); vec3 rp = ripples(p * 1.6); vec2 g = mix(vec2(hgt(p + vec2(e, 0.)) - h0, hgt(p + vec2(0., e)) - h0) / e * mix(1.1, .3, wet), rp.xy * mix(.05, .3, sheet), fl);
+      float n0 = texture2D(tNoi, p * .31).r, br = texture2D(tNoi, p * vec2(.013, .023) + .3).r, pat = smoothstep(.42, .58, n0 * .4 + br * .6), pl = texture2D(tNoi, p * vec2(.021, .05) + .2).r + sh.r * .13, s = swash(p.x), en = (n0 - .5) * .5;
+      float water = max(smoothstep(10.5, 2.6, p.y + (br - .5) * 9. + en * 3.), smoothstep(.40, .60, pl) * smoothstep(12., 5., p.y) * .85), damp = smoothstep(.03, .55, water), wet = smoothstep(.40, .88, water);
+      float pool = smoothstep(.60, .635, pl) * smoothstep(9., 5.5, p.y) * smoothstep(1., 4., p.y), sheet = smoothstep(s + .05, s - .5, p.y + en), fl = max(pool, sheet);
+      float e = .02 + dist * .002, h0 = hgt(p, pat); vec3 rp = ripples(p * 1.6); vec2 g = mix(vec2(hgt(p + vec2(e, 0.), pat) - h0, hgt(p + vec2(0., e), pat) - h0) / e * mix(1.15, .13, wet), rp.xy * mix(.05, .3, sheet), fl);
       // the wind's ripples, a hand apart, and broad ones behind them; each let go before it is finer than a pixel
       vec2 wd = vec2(.215, .977); float wa = (texture2D(tNoi, p * .11).r - .5), w1 = dot(p, wd) * 44. + wa * 30. + (texture2D(tNoi, p * .5).r - .5) * 6., w2 = dot(p, wd) * 6.4 + wa * 11. + (texture2D(tNoi, p * .037).r - .5) * 16.;
-      g += wd * (cos(w1) * .30 * smoothstep(9.5, 4.5, dist) + cos(w2) * .17 * smoothstep(34., 13., dist) * smoothstep(1.5, 5., dist)) * (1. - fl) * mix(1., .25, wet) * smoothstep(.25, .55, n0 + .12);
-      // black volcanic grit: patches of wet pebbles that stand proud and shine, among sand the water has left smoother here and duller there (owner, 2026-12-22)
+      g += wd * (cos(w1) * .30 * smoothstep(9.5, 4.5, dist) + cos(w2) * .17 * smoothstep(34., 13., dist) * smoothstep(1.5, 5., dist)) * (1. - fl) * mix(1., .16, wet) * smoothstep(.25, .55, n0 + .12);
+      // black volcanic grit: patches of pebbles that stand proud, among sand the water has left smoother here and duller there (owner, 2026-12-22)
       float peb = 0., near = smoothstep(16., 5., dist) * (1. - fl); if (near > 0.) { vec2 pp = p * .83; float pa = texture2D(tNoi, pp).a, ph = smoothstep(.50, .74, pa), bed = smoothstep(.36, .66, texture2D(tNoi, p * .071 + .6).r) * smoothstep(13., 6., p.y + en * 4.);
-        g += (vec2(texture2D(tNoi, pp + vec2(.006, 0.)).a, texture2D(tNoi, pp + vec2(0., .006)).a) - pa) * 4.2 * bed * near; peb = ph * bed * near; }
-      float mott = texture2D(tNoi, p * .19 + .4).r;
-      float s2 = mix(pow(mix(.90, mix(.186, .331, smoothstep(.35, .65, mott)), wet), 4.) * (1. - .6 * peb), .0006 + rp.z * .08, fl);   // roughness (its fourth power is the slopes' spread): .9 where it is dry, down to .19 where the water has just left
-      vec3 N = normalize(vec3(-g.x, 1., -g.y)); float c = max(dot(-V, N), .02), F = fresnel(c, s2);
-      float gr = texture2D(tNoi, p * 2.3).a * .6 + texture2D(tNoi, p * .8).r * .4, shd = 1. - .75 * sh.g * uRise * (1. - uCov);   // the stones' long shadows
-      vec3 col = (.25 + .5 * gr) * mix(vec3(.05, .046, .054), vec3(.105, .034, .016), uRise) * (1. - .5 * uTot) * (.75 + .9 * clamp(.2 - N.z * .8, 0., 1.)) * mix(1., .42, wet) * (1. - .8 * sh.r) * shd;
-      col += (.25 + .5 * gr) * vec3(.115, .100, .092) * mix(1., .42, wet) * (1. - .8 * sh.r) * vec3(4.4, 1.25, .27) * uRise * (1. - .95 * uCov) * max(dot(N, uSun), 0.) * .8 * shd;
-      col = col * (1. - F) + (reflected(V, N, s2, .06) + path(V, N, s2, 1.) * mix(.25, 1., fl) * shd) * F * mix(max(wet * mix(1.5, .95, smoothstep(.35, .65, mott)), .06), 1., fl);
-      // foam: a bright lip at the swash's edge, lace dragged out behind it, and the line of froth the last one left
-      float lace = texture2D(tNoi, p * .16 + vec2(0., uT * .006)).g * .6 + texture2D(tNoi, p.yx * .43).g * .4, dn = s - p.y - en, am = smoothstep(-.02, .06, dn) * (.78 * exp(-max(dn, 0.) * 9.) + .5 * exp(-max(dn, 0.) * .5));
-      float fm = smoothstep(1. - am, 1.2 - am * .7, lace + .25 * am), old = smoothstep(.55, .9, lace) * exp(-pow((p.y - 3.5 - (texture2D(tNoi, vec2(p.x * .03, .7)).r - .5) * 4.) * 2.6, 2.)) * .5 * (1. - sheet);
-      col = mix(col, foamC() * (.3 + .45 * gr + .45 * lace), max(fm * .8, old) * smoothstep(70., 25., dist));
-      gl_FragColor = vec4(mist(col, V, dist, 0.), 1.);
+        g += (vec2(texture2D(tNoi, pp + vec2(.006, 0.)).a, texture2D(tNoi, pp + vec2(0., .006)).a) - pa) * 4.2 * bed * near * (1. - .6 * wet); peb = ph * bed * near; }
+      vec4 fine = loose(p, 2.3, pat); float mott = texture2D(tNoi, p * .19 + .4).r, gr = fine.a * .6 + loose(p, .8, 1. - pat).r * .4;
+      float R = mix(mix(.94, .88, smoothstep(.3, .7, gr)), mix(.12, .22, smoothstep(.35, .65, mott)), wet), s2 = mix(R * R * R * R, .0006 + rp.z * .08, fl);   // roughness: .88 to .94 dry, .12 to .22 where the water has just left (its fourth power is the slopes' spread)
+      vec3 N = normalize(vec3(-g.x, 1., -g.y)); float c = max(dot(-V, N), .02), F = fresnel(c, s2), shd = 1. - .75 * sh.g * uRise * (1. - uCov);   // the stones' long shadows
+      vec3 al = (.22 + .62 * gr) * mix(vec3(.128, .128, .130), vec3(.106, .110, .116), pat) * (.80 + .45 * br) * mix(1., .34, damp) * (1. - .45 * peb * (1. - wet)) * mix(1., smoothstep(.18, .42, fine.a), .5 * (1. - wet) * near);   // dry sand has pores, dark between the grains
+      vec3 col = al * (air(N) + SUNL * uRise * (1. - .95 * uCov) * max(dot(N, uSun), 0.) * shd) * (1. - .8 * sh.r);
+      col = col * (1. - F) + (reflected(V, N, s2, .06) + path(V, N, s2, 1.) * mix(.5, 1., fl) * shd) * F * mix(mix(.22, mix(2.6, 1.7, smoothstep(.35, .65, mott)), wet), 1., fl) * (1. - .6 * sh.r);
+      // foam: a thin soft lip at the swash's edge, a little lace drawn out behind it, and the line of froth the last one left
+      float lace = texture2D(tNoi, p * .16 + vec2(0., uT * .006), .8).g * .48 + texture2D(tNoi, p.yx * .43, .8).g * .32 + texture2D(tNoi, p * 1.1).a * .26, dn = s - p.y - en, am = smoothstep(-.03, .07, dn) * (.70 * exp(-max(dn, 0.) * 8.) + .34 * exp(-max(dn, 0.) * .8));
+      float fm = smoothstep(1. - am, 1.4 - am * .7, lace + .28 * am), old = smoothstep(.5, .95, lace) * exp(-pow((p.y - 3.5 - (texture2D(tNoi, vec2(p.x * .03, .7)).r - .5) * 4.) * 2.6, 2.)) * .32 * (1. - sheet);
+      col = mix(col, foamC() * (.3 + .45 * gr + .45 * lace), max(fm * .75, old) * smoothstep(70., 25., dist));
+      gl_FragColor = vec4(dith(mist(col, V, dist, 0.)), 1.);
     }`));
   scene.add(sand);
 
   // the land (owner, 2026-12-21: "the same mountains as the photos of the beach from Death Stranding"): out at sea a jagged fin of rock to the right, a small
   // broken one nearer the middle, a long low headland to the left; rugged hills round the bay behind you (assets/blender/land.py); boulders along the waterline
-  const SPAWN = new THREE.Vector3(0, 0, 7), ROCKS = [];
+  const SPAWN = new THREE.Vector3(ECLIPSE.spawn[0], 0, ECLIPSE.spawn[1]), ROCKS = [];
   { let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const hs = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return q - Math.floor(q); };
     const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return (hs(i, j) * (1 - f) + hs(i + 1, j) * f) * (1 - g) + (hs(i, j + 1) * (1 - f) + hs(i + 1, j + 1) * f) * g; };
@@ -244,54 +311,47 @@ export async function buildShore({THREE, renderer, audio}){
       for (let i = 0; i < n; i++) { const x = cx + (r() + r() - 1) * sp, z = cz + (r() + r() - 1) * sp * .55, k = .22 + 1.15 * r() ** 3.2, sx = k * (.9 + r() * .7), sz = k * (.8 + r() * .5);
         rock(x, sandY(x, z) + k * .08, z, sx, k * (.55 + r() * .5), sz); if (k > .3) ROCKS.push([x, z, Math.max(sx, sz) + .3]); }
     for (let i = 0; i < 420; i++) { const c = [-13, 14.5, -30, 31, -21, 23, -48, 50][i % 8], x = c + (r() + r() + r() - 1.5) * 9, z = 2 + (r() + r() - 1) * 6 + (Math.abs(c) < 24 && Math.abs(c) > 20 ? 12 : 0), k = .04 + .14 * r() ** 3; rock(x, sandY(x, z) + k * .1, z, k * (1 + r() * .5), k * (.5 + r() * .3), k); }   // pebbles
-    const RIM = `
-#ifndef RIM_
-#define RIM_
-    // the low sun behind a thing burns along its edge; before it rises, the break in the cloud does, faintly
-    vec3 RIM(vec3 N, vec3 V, float c){ float e = pow(1. - c, 3.5); return e * (vec3(9., 2.7, .62) * uRise * (1. - .97 * uCov) * pow(max(dot(V, uSun) * .5 + .5, 0.), 4.) + vec3(1.5, 1.0, .75) * (1. - uRise) * pow(max(dot(V, BRK) * .5 + .5, 0.), 4.)) * smoothstep(-.35, .35, N.y + .2); }
-#endif
-`;
-  const TRI = RIM + `varying vec3 vN; uniform sampler2D tRoc;
+    const TRI = `varying vec3 vN; uniform sampler2D tRoc, tCrg;
       // xyz the slope in the world, w the height, projected from three sides
-      vec4 tri(vec3 p, vec3 b){ vec3 x = texture2D(tRoc, p.zy).xyz, y = texture2D(tRoc, p.xz).xyz, z = texture2D(tRoc, p.xy).xyz; return vec4(vec3(0., x.yx) * b.x + vec3(y.x, 0., y.y) * b.y + vec3(z.xy, 0.) * b.z, dot(vec3(x.z, y.z, z.z), b)); }`;
+      vec4 tri(sampler2D t, vec3 p, vec3 b){ vec3 x = texture2D(t, p.zy).xyz, y = texture2D(t, p.xz).xyz, z = texture2D(t, p.xy).xyz; return vec4(vec3(0., x.yx) * b.x + vec3(y.x, 0., y.y) * b.y + vec3(z.xy, 0.) * b.z, dot(vec3(x.z, y.z, z.z), b)); }`;
     // the hills. (owner, 2026-12-21: "lights flashing" in them.) dry rock does not mirror the sky, so they no longer do; the sun lights only what it can reach (aC.y); and every
     // grain is let go before it is finer than a pixel, so nothing is left to flicker
     const hillM = mat(BEACH + TRI + `varying vec2 vC;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard;
         vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN), b = pow(abs(N0), vec3(4.)); b /= b.x + b.y + b.z; float px = d * .0016, k2 = smoothstep(.9, .2, px), k3 = smoothstep(.3, .06, px);
-        vec4 A = tri(vW * .019, b), B = tri(vW * .083 + .37, b), D = tri(vW * .33 + .71, b); vec3 gr = A.xyz * .034 + B.xyz * .046 * k2 + D.xyz * .055 * k3, N = normalize(N0 - (gr - N0 * dot(gr, N0)));
+        vec4 A = tri(tCrg, vW * .019, b), B = tri(tCrg, vW * .083 + .37, b), D = tri(tCrg, vW * .33 + .71, b); vec3 gr = A.xyz * .040 + B.xyz * .050 * k2 + D.xyz * .050 * k3, N = normalize(N0 - (gr - N0 * dot(gr, N0)));
         float h = A.w * .45 + mix(.5, B.w, k2) * .33 + mix(.5, D.w, k3) * .22, cr = smoothstep(.18, .58, h), cliff = smoothstep(.80, .50, N0.y);
         // the beds it was laid down in, tilted; the soft ones darker
         float bed = dot(vW, vec3(.241, .934, .271)) + (textureLod(tNoi, vW.xz * .004, 1.).r - .5) * 16., lay = texture2D(tNoi, vec2(bed * .013, .31)).r * .62 + texture2D(tNoi, vec2(bed * .047, .72)).r * .38, pat = texture2D(tNoi, vW.xz * .011 + vW.y * .007).r;
-        vec3 al = mix(vec3(.046, .043, .047), vec3(.150, .134, .124), smoothstep(.30, .70, mix(.5, lay, .35 + .65 * cliff) * .7 + h * .3)); al *= mix(vec3(1.), vec3(1.16, .98, .84), smoothstep(.4, .7, pat)) * mix(.55, 1., cr);
-        al = mix(al, mix(vec3(.040, .042, .031), vec3(.078, .072, .046), smoothstep(.35, .65, pat + (h - .5) * .5)), smoothstep(.58, .80, N0.y + (pat - .5) * .35 + (h - .5) * .25) * smoothstep(3., 9., vW.y) * .85);   // turf where it lies flat enough to hold
+        vec3 al = mix(vec3(.034, .035, .038), vec3(.108, .105, .106), smoothstep(.30, .70, mix(.5, lay, .35 + .65 * cliff) * .7 + h * .3)); al *= mix(vec3(1.), vec3(1.06, .99, .93), smoothstep(.4, .7, pat)) * mix(.55, 1., cr);
+        al = mix(al, mix(vec3(.030, .033, .028), vec3(.058, .058, .046), smoothstep(.35, .65, pat + (h - .5) * .5)), smoothstep(.58, .80, N0.y + (pat - .5) * .35 + (h - .5) * .25) * smoothstep(3., 9., vW.y) * .85);   // turf where it lies flat enough to hold
         float wet = 1. - smoothstep(.8, 5.5, vW.y + (h - .5) * 5.); al *= mix(1., .42, wet);
         // light: the open sky, brighter from the sea; what the bright water throws back; the sun where it reaches
-        float ao = vC.x * vC.x * (.6 + .4 * vC.x), el = asin(clamp(uSun.y, -1., 1.)), sea_ = clamp(-N.z * .5 + .5, 0., 1.);
-        vec3 li = mix(vec3(.25, .20, .245) * (.45 + .55 * N.y) + vec3(.80, .55, .40) * pow(max(dot(N, BRK) * .62 + .38, 0.), 1.7) * .8, (vec3(.50, .125, .045) * (.40 + .60 * N.y) + vec3(1.05, .27, .065) * sea_ * sea_) * (1. - .62 * uTot), uRise) * ao;
-        li += vec3(.30, .085, .028) * uRise * (1. - .6 * uTot) * max(-N.y * .5 + .5, 0.) * exp(-vW.y * .035) * vC.x;
-        li += vec3(4.6, 1.35, .30) * uRise * (1. - .97 * uCov) * mix(max(dot(N, uSun), 0.), max(dot(N0, uSun) * .5 + .10, 0.), smoothstep(.22, .55, px)) * smoothstep(-.02, .22, dot(N0, uSun)) * smoothstep(vC.y - .05, vC.y + .06, el);
-        vec3 col = al * li; col = mix(col, foamC() * .7, smoothstep(2.4, .3, vW.y + 2.2 * (texture2D(tNoi, vW.xz * .016 + vec2(0., uT * .003)).r - .35)) * .55);   // surf round its foot
-        col = mist(col, V, d, vW.y); float low = exp(-max(vW.y, 0.) * .085) * smoothstep(60., 240., d) * (.30 + .5 * textureLod(tNoi, vec2(vW.x * .0021 + uT * .0008, vW.y * .006), 2.).r);   // vapour lying at the foot of it
-        // (owner, 2026-12-22: the peaks stood as flat dark shapes.) the air in front of them, less of it higher up, and two sheets of mist lying across the slopes, the farther one higher, both drifting
+        float ao = vC.x * vC.x * (.6 + .4 * vC.x), el = asin(clamp(uSun.y, -1., 1.));
+        vec3 li = air(N) * ao + vec3(.040, .022, .022) * uRise * max(-N.y * .5 + .5, 0.) * exp(-vW.y * .035) * vC.x;
+        li += SUNL * uRise * (1. - .97 * uCov) * mix(max(dot(N, uSun), 0.), max(dot(N0, uSun) * .5 + .10, 0.), smoothstep(.22, .55, px)) * smoothstep(-.02, .22, dot(N0, uSun)) * smoothstep(vC.y - .05, vC.y + .06, el);
+        vec3 col = al * li; col = mix(col, foamC() * .7, smoothstep(2.4, .3, vW.y + 2.2 * (texture2D(tNoi, vW.xz * .016 + vec2(0., uT * .003)).r - .35)) * .45);   // surf round its foot
+        // (owner, 2026-12-23: the far stacks should dissolve into low sea mist, not be cut out of the sky.) what a rock fades into is the sky right behind it, blurred, so its outline goes with it: with
+        // distance, more toward the foot, where the mist lies thick and uneven; and in two sheets of it lying across the slopes, the farther one higher, both drifting
         float wx = (vW.x + vW.z) * .0017, wa = textureLod(tNoi, vec2(wx - uT * .0006, .53), 2.).r, wb = textureLod(tNoi, vec2(wx * .7 + uT * .0004, .19), 2.).r, tear = textureLod(tNoi, vec2(wx * 5. - uT * .002, vW.y * .011), 1.).r;
-        float sheet = 1. - (1. - .40 * exp(-pow((vW.y - 2. - 26. * wa) / 5.5, 2.)) * smoothstep(90., 220., d)) * (1. - .34 * exp(-pow((vW.y - 16. - 44. * wb) / 7.5, 2.)) * smoothstep(190., 330., d));
-        float hz = 1. - (1. - low) * (1. - far(d) * mix(1., .55, smoothstep(0., 100., vW.y))) * (1. - sheet * smoothstep(.22, .55, tear));
-        gl_FragColor = vec4(mix(col, mist(vec3(0.), V, 4000., 0.) * mix(1.12, 1.28, far(d) * uRise) * (1. - .55 * uTot), hz * (1. - .3 * uTot)), 1.); }`, {side: THREE.DoubleSide, vertexShader: `attribute vec2 aC; varying vec3 vW, vN; varying vec2 vC; void main(){ vW = position; vN = normal; vC = aC; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`});
+        float low = exp(-max(vW.y, 0.) * mix(.075, .030, smoothstep(120., 420., d))) * smoothstep(40., 230., d) * (.62 + .6 * textureLod(tNoi, vec2(wx * 1.3 + uT * .0008, vW.y * .006), 2.).r);
+        float sheet = 1. - (1. - .45 * exp(-pow((vW.y - 2. - 26. * wa) / 7., 2.)) * smoothstep(90., 220., d)) * (1. - .36 * exp(-pow((vW.y - 16. - 44. * wb) / 9., 2.)) * smoothstep(190., 330., d));
+        float hz = 1. - (1. - min(low, .97)) * (1. - far(d) * mix(1., .72, smoothstep(0., 100., vW.y))) * (1. - sheet * smoothstep(.22, .55, tear));
+        gl_FragColor = vec4(dith(mix(col, murk(V, max(V.y, .035), .05), hz)), 1.); }`, {side: THREE.DoubleSide, vertexShader: `attribute vec2 aC; varying vec3 vW, vN; varying vec2 vC; void main(){ vW = position; vN = normal; vC = aC; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`});
     // the stones, instanced (vK: a stone's size)
     const landM = mat(BEACH + TRI + `varying float vK;
       void main(){ if (vW.y < (uMir > .5 ? 0. : -.6)) discard;
         vec3 V = vW - cameraPosition; float d = length(V); V /= d; vec3 N0 = normalize(vN), b = pow(abs(N0), vec3(4.)); b /= b.x + b.y + b.z;
-        // the stone: large breaks and small ones, and a grain; their slope bends the light
-        vec4 A = tri(vW * .27, b), B = tri(vW * 1.1 + .37, b), D = tri(vW * 4.1 + .7, b); float nr = smoothstep(9., 2., d), h = A.w * .55 + B.w * .3 + mix(.5, D.w, nr) * .15; vec3 gr = A.xyz * .085 + B.xyz * .045 + D.xyz * .032 * nr, N = normalize(N0 - (gr - N0 * dot(gr, N0)));
+        // the stone: large plates and small ones, and a grain; their slope bends the light
+        vec4 A = tri(tCrg, vW * .31, b), B = tri(tCrg, vW * 1.13 + .37, b), D = tri(tCrg, vW * 4.1 + .7, b); float nr = smoothstep(9., 2., d), md = smoothstep(40., 14., d), h = A.w * .50 + mix(.42, B.w, md) * .33 + mix(.42, D.w, nr) * .17; vec3 gr = A.xyz * .165 + B.xyz * .070 * md + D.xyz * .022 * nr; gr *= min(1., 1.3 / (length(gr) + .001)); vec3 N = normalize(N0 - (gr - N0 * dot(gr, N0)));
         float up = vW.y - max(sandY(vW.xz), 0.), wet = 1. - smoothstep(0., .6, up + (h - .5) * .5), cav = smoothstep(.2, .6, h), ao = mix(.3, 1., smoothstep(-.05, .1 + .35 * min(vK, 1.5), up)) * mix(.4, 1., cav);
-        vec3 al = mix(vec3(.040, .037, .040), vec3(.112, .102, .096), smoothstep(.32, .74, h)) * mix(1., .38, wet);
+        vec3 al = mix(vec3(.030, .032, .035), vec3(.112, .112, .114), smoothstep(.22, .62, h)) * mix(1., .42, wet);
         float sp = smoothstep(.55, .75, texture2D(tNoi, vW.xz * .9 + vW.y * .7).a) * smoothstep(.45, .62, texture2D(tNoi, (vW.xz + vW.yy) * .23).r);
         al = mix(al, vec3(.125, .118, .10), sp * smoothstep(.12, .3, up) * smoothstep(.95, .45, up) * .55);                                      // barnacles, up to the highest tide
-        al = mix(al, vec3(.080, .083, .062), smoothstep(.5, .85, N0.y) * smoothstep(.45, .62, texture2D(tNoi, vW.xz * .31).r) * (1. - wet) * .5);   // lichen on the tops
-        vec3 li = mix(vec3(.24, .19, .23) * (.42 + .58 * N.y) + vec3(1.15, .80, .58) * .5 * pow(max(dot(N, BRK) * .7 + .3, 0.), 1.5), (vec3(.46, .115, .042) * (.42 + .58 * N.y) + vec3(1., .24, .055) * pow(max(.35 - N.z * .65, 0.), 2.)) * (1. - .6 * uTot), uRise) * ao;
-        li += vec3(4.4, 1.25, .27) * uRise * (1. - .95 * uCov) * max(dot(N, uSun), 0.) * smoothstep(-.03, .25, dot(N0, uSun)) * mix(.5, 1., cav);   // no light through the back of it
-        float s2 = mix(.10, .02, wet), c = max(dot(-V, N), .05); vec3 rf = reflect(V, N); rf.y = abs(rf.y) + .003; vec3 col = al * li + sky(normalize(rf), .03 + sqrt(s2)) * fresnel(c, s2) * mix(.22, 1.15, wet) * ao + RIM(N, V, c) * (al + .02 + .05 * wet) * ao;
+        al = mix(al, vec3(.080, .083, .062), smoothstep(.5, .85, N0.y) * smoothstep(.45, .62, texture2D(tNoi, vW.xz * .31).r) * (1. - wet) * .28);   // lichen on the tops
+        vec3 li = air(N) * ao + sunOn(N, N0) * mix(.5, 1., cav);
+        // (owner, 2026-12-23: no plastic sheen.) roughness .88 to .96, wet or dry: water only darkens it. no light along its edges
+        float R = mix(.96, .88, cav), s2 = R * R * R * R, c = max(dot(-V, N), .05); vec3 rf = reflect(V, N); rf.y = abs(rf.y) + .003; vec3 col = al * li + sky(normalize(rf), .012 + sqrt(s2) * 1.1) * fresnel(c, s2) * ao * .6;
         gl_FragColor = vec4(mist(col, V, d, vW.y), 1.);
       }`, {side: THREE.DoubleSide, vertexShader: `varying vec3 vW, vN; varying float vK;
       void main(){ mat4 M = modelMatrix; vK = 1.;
@@ -301,7 +361,7 @@ export async function buildShore({THREE, renderer, audio}){
         vec4 w = M * vec4(position, 1.); vW = w.xyz; vN = mat3(M) * (normal / vec3(dot(M[0].xyz, M[0].xyz), dot(M[1].xyz, M[1].xyz), dot(M[2].xyz, M[2].xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`});
     const add = m => { m.frustumCulled = false; m.layers.enable(1); scene.add(m); };   // layer 1: what the water mirrors
     for (const g of HILLS) add(new THREE.Mesh(g, hillM));
-    await rest(); const LOW = await dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, RIM, landM, stone, rest}); Object.assign(scene.userData, {landM, stone}); await rest();
+    await rest(); const LOW = await dress({THREE, scene, add, mat, SKY_GLSL, WAVES, BEACH, TRI, r, sandY, vn, ROCKS, landM, stone, rest}); Object.assign(scene.userData, {landM, stone}); await rest();
     const inst = (L, geos) => geos.forEach((g, i) => { const M = L.filter((_, k) => k % geos.length === i), im = new THREE.InstancedMesh(g, landM, M.length); M.forEach((m, k) => im.setMatrixAt(k, m)); add(im); });
     const big = []; for (let i = 1; i < 6; i++) { big.push(stone(i, 16)); await rest(); } inst(BIG, big); inst(SMALL, [1, 3, 4].map(i => stone(i, 3)));
     // the stones' contact with the sand (red) and the shadow the low sun draws from each up the beach (green), seen from above
@@ -321,10 +381,10 @@ export async function buildShore({THREE, renderer, audio}){
   const thread = new THREE.Mesh(new THREE.PlaneGeometry(9, 46), new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: {uK: {value: 1}},
     vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'uniform float uK;varying vec2 vU;void main(){float x=abs(vU.x-.5)*9.,w=.008+.13*uK*uK;float a=smoothstep(w,w*.4,x)*5.+exp(-x*(2.2+4.*(1.-uK)))*.22;a*=smoothstep(0.,.02,vU.y)*pow(max(1.-vU.y,0.),1.5);gl_FragColor=vec4(vec3(1.,.95,.88)*a*smoothstep(0.,.12,uK),1.);}'}));
-  thread.position.set(0, 23.2, 13); scene.add(thread);
+  thread.position.set(SPAWN.x, 22.8 + sandY(SPAWN.x, SPAWN.z + 6), SPAWN.z + 6); scene.add(thread);
 
   // where you can walk: the beach, down to ankle-deep water, not through the boulders
-  const free = (x, z) => Math.abs(x) < 60 && z > -2.5 && z < 26 && !ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2]);
+  const free = (x, z) => Math.abs(x) < 60 && z > -2.5 && z < SPAWN.z + 4 && !ROCKS.some(q => Math.hypot(x - q[0], z - q[1]) < q[2]);
   const floorY = sandY;
 
   // the sound: a soft surf, swelling with the swash (filtered noise; no impacts)
@@ -332,13 +392,48 @@ export async function buildShore({THREE, renderer, audio}){
   function surf(){ const a = audio && audio(); if (!a || SND.g) return; const {AC, out} = a, n = AC.createBuffer(1, AC.sampleRate * 4, AC.sampleRate), d = n.getChannelData(0);
     let b = 0; for (let i = 0; i < d.length; i++) { b = (b + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = b * 3.5; }   // brown noise
     const src = AC.createBufferSource(), lp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = n; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 700; g.gain.value = 0;
-    src.connect(lp); lp.connect(g); g.connect(out); src.start(); Object.assign(SND, {g, lp, AC}); }
+    src.connect(lp); lp.connect(g); g.connect(out); src.start();
+    // a surge: the same noise far lower, two slow tones that beat against each other, and a groan that rises with the strain. it swells and sinks, it never strikes
+    const deep = AC.createGain(), lo = AC.createBiquadFilter(), gr = AC.createBiquadFilter(), gg = AC.createGain(); deep.gain.value = 0; lo.type = 'lowpass'; lo.frequency.value = 120; gr.type = 'bandpass'; gr.frequency.value = 150; gr.Q.value = 7; gg.gain.value = 1.6;
+    src.connect(lo); lo.connect(deep); src.connect(gr); gr.connect(gg); gg.connect(deep); deep.connect(out); for (const [f, v] of [[43, .20], [44.3, .20], [87, .07]]) { const o = AC.createOscillator(), og = AC.createGain(); o.frequency.value = f; og.gain.value = v; o.connect(og); og.connect(deep); o.start(); }
+    const far = AC.createBiquadFilter(), rv = hall(AC, 4.5), dry = AC.createGain(), wet = AC.createGain(); far.type = 'lowpass'; far.frequency.value = PC.muffle; dry.gain.value = .55; wet.gain.value = .8; far.connect(dry); dry.connect(out); far.connect(rv); rv.connect(wet); wet.connect(out);   // what comes down from the sky
+    Object.assign(SND, {g, lp, AC, deep, gr, far, out}); }
+  // a sound file at an even loudness, coming in and going out softly; to: where it goes, len: for how long at most
+  function voice(buf, vol, to, len = 60){ if (!buf || !SND.g) return; const {AC} = SND, t = AC.currentTime, d = Math.min(len, buf.duration), x = buf.getChannelData(0); let e = 0; for (let i = 0; i < x.length; i += 16) e += x[i] * x[i];
+    const s = AC.createBufferSource(), g = AC.createGain(), v = vol * Math.min(3, .12 / (Math.sqrt(e * 16 / x.length) + 1e-4)); s.buffer = buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + Math.min(.8, d * .3)); g.gain.setValueAtTime(v, t + d * .75); g.gain.linearRampToValueAtTime(0, t + d); s.connect(g); g.connect(to); s.start(t); s.stop(t + d + .1); }
 
-  // the event, by seconds since you arrived: dusk and the seam (0-14); the seam gathers and the sun rises from it (14-52);
+  // the pictures in the sky (owner, 2026-12-23): films of old games, thrown on the haze. each frame is drawn small into tPic with its colour, its light and its soft, ragged edge already settled, blurred copies and all, and
+  // sky() lays it behind the moon and among the clouds. fetched whole when you arrive, one after another; one that is missing, or that will not play, is passed over without a word
+  const PIC = {films: [], ready: false, i: -1, t0: 0, onStart: null}, picRT = new THREE.WebGLRenderTarget(512, 288, {type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, depthBuffer: false}); U.tPic.value = picRT.texture;
+  U.uPicS.value.set(Math.sin(PC.up), Math.cos(PC.up), PC.size, PC.size * 9 / 16);
+  const picM = pass(`uniform sampler2D tV, tNoi; uniform float uT, uF, uC; uniform vec3 uTint; void main(){ vec2 n = vec2(texture2D(tNoi, v * .8 + uT * vec2(.007, .002)).r, texture2D(tNoi, v * 1.9 - uT * vec2(.004, .011)).r) - .5;
+    vec3 c = pow(texture2D(tV, clamp(v + n * .010, 0., 1.)).rgb, vec3(2.2)); c = mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, uC) * uTint; c = c * 1.25 / (1. + c * 2.4);
+    // no straight edge: an oval, eaten into by two sizes of drifting vapour, and thin places all over it where the haze has no body
+    vec2 q = v * 2. - 1.; float o = pow(pow(abs(q.x), 2.6) + pow(abs(q.y), 2.6), 1. / 2.6), big = texture2D(tNoi, v * vec2(.62, .34) + vec2(uT * .004, .21)).r - .5, body = smoothstep(.34, .60, texture2D(tNoi, v * vec2(.95, .55) + vec2(uT * .009, .63)).r);
+    float a = smoothstep(1., 1. - uF, o + big * 1.5 * uF + n.y * .55 * uF) * smoothstep(1., .70, max(abs(q.x), abs(q.y))) * mix(.42, 1., body); gl_FragColor = vec4(c * a, a); }`, {tV: {value: null}, tNoi: U.tNoi, uT: U.uT, uF: {value: PC.feather}, uC: {value: PC.colour}, uTint: {value: new THREE.Vector3(...PC.tint)}});
+  const bytes = u => u ? fetch(new URL('../../assets/' + u, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).then(b => b && b.byteLength ? b : null).catch(() => null) : null;   // an empty file keeps a place free: as if it were not there
+  const heard = async b => { const a = audio && audio(); try { return b && a ? await a.AC.decodeAudioData(b) : null; } catch (_) { return null; } };
+  async function fetchPics(){ if (PIC.asked) return; PIC.asked = true; PIC.surge = await heard(await bytes(PC.surge && 'audio/beach/' + PC.surge));
+    for (const [i, n] of PC.clips.entries()) { const b = await bytes('video/beach/' + n); if (!b) continue; const el = document.createElement('video'); el.muted = el.defaultMuted = el.playsInline = true; el.setAttribute('playsinline', ''); el.preload = 'auto';   // silent, so a phone lets it play; its sound comes apart
+      el.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1'; document.body.append(el);   // Safari only decodes a film that is on the page
+      const ok = await new Promise(r => { el.onloadeddata = () => r(true); el.onerror = () => r(false); setTimeout(() => r(el.readyState > 1), 15000); el.src = URL.createObjectURL(new Blob([b], {type: 'video/mp4'})); el.load(); }); if (!ok) { el.remove(); continue; }
+      const tex = new THREE.VideoTexture(el); PIC.films.push({el, tex, buf: await heard(await bytes(PC.sounds[i] && 'audio/beach/' + PC.sounds[i]) || b)}); }
+    PIC.done = true; if (PIC.films.length) { picM.uniforms.tV.value = PIC.films[0].tex; await warm(picM, picRT); PIC.ready = true; } }
+  // iPhone: a film first asked to play by a touch may play again later by itself
+  function primePics(){ for (const {el} of PIC.films) if (!el.primed && el.paused) { el.primed = true; el.play().then(() => { if (PIC.films[PIC.i]?.el !== el) { el.pause(); el.currentTime = 0; } }).catch(() => {}); } }
+  function showPic(i){ const F = PIC.films[i]; PIC.i = i; if (!F) { PIC.over = true; U.uPic.value = 0; return; } PIC.t0 = U.uT.value; PIC.on = false; }
+  function pics(t){ const F = PIC.films[PIC.i]; if (!F || PIC.over) return; const {el} = F, u = t - PIC.t0 - (PIC.i ? PC.gap : 0); if (u < 0) return;
+    if (!PIC.on) { PIC.on = true; picM.uniforms.tV.value = F.tex; el.currentTime = 0; el.play().then(() => voice(F.buf, PC.volume, SND.far, el.duration)).catch(() => { PIC.t0 = -1e9; }); PIC.onStart && PIC.onStart(PIC.i); }
+    U.uPic.value = PC.opacity * ss(0, PC.fade[0], el.currentTime) * ss(0, PC.fade[1], el.duration - el.currentTime); if (el.readyState > 1 && U.uPic.value > 0) draw(picM, picRT);
+    if (el.ended || u > el.duration + 2) { U.uPic.value = 0; el.pause(); F.tex.dispose(); el.remove(); URL.revokeObjectURL(el.src); showPic(PIC.i + 1); } }
+
+  // the event, by its own seconds (k). the moon dial starts at 52, the sun up and the moon already over it (ST.from), and holds it there: from then on only the moon moves (moonDial in tasks.js).
+  // the whole of it, as ?task=1|2|3 still show it: dusk and the seam (0-14); the seam gathers and the sun rises from it (14-52);
   // the moon comes across and covers it (58-92); then the ring holds. sc 1.6: the owner found 1.5 min too long, so totality is at ~58 s.
   // hold: a task on the beach keeps the moon from closing (k stops there) until it is solved. moon: [x, y], where a task has put the moon, in
   // radians right of and above the sun; null: it crosses by itself
-  const ST = {at: null, k: 0, sc: 1.6, hold: Infinity, moon: null};
+  // strain: how hard the eclipse is surging, 0 to 1. age: seconds since you arrived
+  const ST = {at: null, k: 0, sc: 1.6, hold: Infinity, moon: null, from: 0, strain: 0, age: 0}, shake = {x: 0, y: 0};
   const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const EL1 = .2, _r = new THREE.Vector3(), _u = new THREE.Vector3();
   function set(k){ ST.k = k;
@@ -349,10 +444,13 @@ export async function buildShore({THREE, renderer, audio}){
     const dist = U.uMoon.value.angleTo(sun); U.uCov.value = Math.max(0, 1 - dist / (2 * RAD * 1.015)); U.uTot.value = ss(.9, 1, U.uCov.value); }
   set(0); await warm(cloudM, pano[0]); allClouds();
 
-  function update(t, dt){ U.uT.value = t; if (ST.at == null) return; set(Math.max(ST.k, Math.min(ST.k + dt * ST.sc, ST.hold)));
-    thread.material.uniforms.uK.value = 1 - ss(3, 20, ST.k); thread.visible = ST.k < 20;
-    if (SND.g) SND.g.gain.setTargetAtTime(.05 + .035 * Math.sin(t * .42 - .6), SND.AC.currentTime, .3); }
-  function enter(){ ST.at = 0; ST.k = 0; set(0); allClouds(); surf(); }
+  function update(t, dt){ U.uT.value = t; if (ST.at == null) return; ST.age += dt; set(Math.max(ST.k, Math.min(ST.k + dt * ST.sc, ST.hold)));
+    const G = ECLIPSE.surge, q = U.uStr.value = ST.strain; pics(t);
+    shake.x = G.shake * q * q * (Math.sin(t * 33) + Math.sin(t * 47.3 + 1)) * .5; shake.y = G.shake * q * q * (Math.sin(t * 37.7 + 2) + Math.sin(t * 53.1)) * .5;   // a tremble, not a blow
+    thread.material.uniforms.uK.value = 1 - ss(2, 12.5, ST.age); thread.visible = ST.age < 12.5;
+    if (SND.g) { const now = SND.AC.currentTime; SND.g.gain.setTargetAtTime((.05 + .035 * Math.sin(t * .42 - .6)) * (1 - (1 - G.surf) * q), now, .3); SND.deep.gain.setTargetAtTime(G.rumble * q * q, now, .15); SND.gr.frequency.setTargetAtTime(140 + 90 * q, now, .4); } }
+  function enter(){ ST.at = ST.age = 0; set(ST.from); allClouds(); surf(); if (ST.from) fetchPics(); }
+  const pictures = {start: () => PIC.i < 0 && PIC.ready && (showPic(0), true), prime: primePics, get on(){ return PIC.i >= 0 && !PIC.over; }, set onStart(f){ PIC.onStart = f; }, PIC};
 
-  return {scene, free, floorY, update, enter, SPAWN, ROCKS, ST, U, go: k => { set(ST.k = k); allClouds(); }};
+  return {scene, free, floorY, update, enter, SPAWN, ROCKS, ST, U, shake, pictures, roar: () => voice(PIC.surge, ECLIPSE.surge.sound, SND.out), go: k => { set(ST.k = k); allClouds(); }};
 }
